@@ -43,6 +43,14 @@ export interface Person {
   fechaCreacion: string;
   createdAt: string;
   updatedAt: string;
+  // Información del usuario asociado
+  hasUser: boolean;
+  userInfo?: {
+    nombreUsuario: string;
+    rol: 'Admin' | 'SuperAdmin' | 'User' | 'MasterSuperAdmin';
+    estado: 'Activo' | 'Suspendido' | 'Vetado';
+    isActive: boolean;
+  };
 }
 
 // Tipos para auditoría

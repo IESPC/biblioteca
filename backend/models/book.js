@@ -75,7 +75,7 @@ const BookSchema = new mongoose.Schema({
 
 // Índices para optimizar búsquedas
 BookSchema.index({ title: 'text', author: 'text' });
-BookSchema.index({ isbn: 1 });
+// Note: isbn ya tiene unique: true en el schema, no necesita índice adicional
 BookSchema.index({ genre: 1 });
 BookSchema.index({ isActive: 1 });
 

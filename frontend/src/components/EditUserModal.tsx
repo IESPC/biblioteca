@@ -73,7 +73,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
   });
   const [loading, setLoading] = useState(false);
   const [resetingPassword, setResetingPassword] = useState(false);
-  const [newPasswordGenerated, setNewPasswordGenerated] = useState<string | null>(null);
+  // password generation handled via alert; no local state needed
   const [confirmationField, setConfirmationField] = useState<string | null>(null);
 
   // Permisos de edición por rol
@@ -173,7 +173,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
     try {
       const response = await resetUserPassword(user._id);
       if (response.success && response.data) {
-        setNewPasswordGenerated(response.data.newPassword);
+  // new password returned in response.data.newPassword (shown via alert)
         alert(`Contraseña reseteada exitosamente.\n\nNueva contraseña: ${response.data.newPassword}\n\nAsegúrate de compartir esta contraseña con el usuario de forma segura.`);
       }
     } catch (error) {
@@ -273,9 +273,9 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-screen overflow-y-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">
+      <div className="bg-white rounded-lg p-4 w-full max-w-2xl max-h-screen overflow-y-auto">
+        <div className="flex justify-between items-center mb-3">
+          <h2 className="text-lg font-semibold text-gray-900">
             {isOwnProfile ? 'Editar Mi Perfil' : `Editar Usuario: ${user.username}`}
           </h2>
           <button
@@ -286,25 +286,20 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+  <form onSubmit={handleSubmit} className="space-y-3">
           {/* Datos Personales */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <h3 className="col-span-full text-lg font-semibold text-gray-800 border-b pb-2">
-              Datos Personales
-            </h3>
-            
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <h3 className="col-span-full text-base font-semibold text-gray-800 border-b pb-2">Datos Personales</h3>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Primer Apellido *
-              </label>
+              <label className="block text-xs font-normal text-gray-600 mb-1">Primer Apellido *</label>
               <input
                 type="text"
                 value={formData.apellido1}
                 onChange={(e) => handleInputChange('apellido1', e.target.value)}
                 disabled={!editableFields.apellido1}
-                className={`w-full px-3 py-2 border rounded-md ${
-                  !editableFields.apellido1 
-                    ? 'bg-gray-100 text-gray-500' 
+                className={`w-full px-2 py-1 border rounded-md text-sm ${
+                  !editableFields.apellido1
+                    ? 'bg-gray-100 text-gray-500'
                     : 'border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
                 required
@@ -312,34 +307,30 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Segundo Apellido
-              </label>
+              <label className="block text-xs font-normal text-gray-600 mb-1">Segundo Apellido</label>
               <input
                 type="text"
                 value={formData.apellido2}
                 onChange={(e) => handleInputChange('apellido2', e.target.value)}
                 disabled={!editableFields.apellido2}
-                className={`w-full px-3 py-2 border rounded-md ${
-                  !editableFields.apellido2 
-                    ? 'bg-gray-100 text-gray-500' 
+                className={`w-full px-2 py-1 border rounded-md text-sm ${
+                  !editableFields.apellido2
+                    ? 'bg-gray-100 text-gray-500'
                     : 'border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Primer Nombre *
-              </label>
+              <label className="block text-xs font-normal text-gray-600 mb-1">Primer Nombre *</label>
               <input
                 type="text"
                 value={formData.nombre1}
                 onChange={(e) => handleInputChange('nombre1', e.target.value)}
                 disabled={!editableFields.nombre1}
-                className={`w-full px-3 py-2 border rounded-md ${
-                  !editableFields.nombre1 
-                    ? 'bg-gray-100 text-gray-500' 
+                className={`w-full px-2 py-1 border rounded-md text-sm ${
+                  !editableFields.nombre1
+                    ? 'bg-gray-100 text-gray-500'
                     : 'border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
                 required
@@ -347,17 +338,15 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Segundo Nombre
-              </label>
+              <label className="block text-xs font-normal text-gray-600 mb-1">Segundo Nombre</label>
               <input
                 type="text"
                 value={formData.nombre2}
                 onChange={(e) => handleInputChange('nombre2', e.target.value)}
                 disabled={!editableFields.nombre2}
-                className={`w-full px-3 py-2 border rounded-md ${
-                  !editableFields.nombre2 
-                    ? 'bg-gray-100 text-gray-500' 
+                className={`w-full px-2 py-1 border rounded-md text-sm ${
+                  !editableFields.nombre2
+                    ? 'bg-gray-100 text-gray-500'
                     : 'border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               />
@@ -366,12 +355,12 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
 
           {/* Información de Contacto */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <h3 className="col-span-full text-lg font-semibold text-gray-800 border-b pb-2">
+            <h3 className="col-span-full text-base font-semibold text-gray-800 border-b pb-2">
               Información de Contacto
             </h3>
             
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-normal text-gray-600 mb-1">
                 Dirección
               </label>
               <input
@@ -388,7 +377,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-normal text-gray-600 mb-1">
                 Celular
               </label>
               <input
@@ -405,7 +394,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-normal text-gray-600 mb-1">
                 Email
               </label>
               <input
@@ -425,14 +414,14 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
           {/* Información Específica */}
           {(person.tipoPersona === 'Estudiante' || person.tipoPersona === 'Profesor') && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <h3 className="col-span-full text-lg font-semibold text-gray-800 border-b pb-2">
-                Información {person.tipoPersona === 'Estudiante' ? 'Académica' : 'Profesional'}
-              </h3>
+              <h3 className="col-span-full text-base font-semibold text-gray-800 border-b pb-2">
+                  Información {person.tipoPersona === 'Estudiante' ? 'Académica' : 'Profesional'}
+                </h3>
               
               {person.tipoPersona === 'Estudiante' && (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-normal text-gray-600 mb-1">
                       Grado *
                     </label>
                     <input
@@ -449,7 +438,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-normal text-gray-600 mb-1">
                       Grupo *
                     </label>
                     <input
@@ -469,7 +458,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
 
               {person.tipoPersona === 'Profesor' && (
                 <div className="col-span-full">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-normal text-gray-600 mb-1">
                     Materias (separadas por comas)
                   </label>
                   <textarea
@@ -491,13 +480,13 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
           {/* Información de Usuario (Solo Admin/SuperAdmin) */}
           {(currentUserRole === 'superadmin' || (currentUserRole === 'admin' && user.role === 'user')) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <h3 className="col-span-full text-lg font-semibold text-gray-800 border-b pb-2">
-                Configuración de Usuario
-              </h3>
+              <h3 className="col-span-full text-base font-semibold text-gray-800 border-b pb-2">
+                  Configuración de Usuario
+                </h3>
               
               {editableFields.role && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-normal text-gray-600 mb-1">
                     Rol
                   </label>
                   <select
@@ -516,7 +505,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
 
               {editableFields.isActive && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-normal text-gray-600 mb-1">
                     Estado
                   </label>
                   <select

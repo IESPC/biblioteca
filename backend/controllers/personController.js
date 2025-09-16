@@ -51,9 +51,14 @@ const getPersons = async (req, res) => {
 
         const total = await Person.countDocuments(filters);
 
+        // Obtener información detallada con datos de usuario
+        const personsWithDetails = await Promise.all(
+            persons.map(async (person) => await person.getDetailedInfo())
+        );
+
         res.status(200).json({
             success: true,
-            data: persons.map(person => person.getDetailedInfo()),
+            data: personsWithDetails,
             pagination: {
                 page: options.page,
                 limit: options.limit,
@@ -100,7 +105,7 @@ const getPersonById = async (req, res) => {
         res.status(200).json({
             success: true,
             data: {
-                person: person.getDetailedInfo(),
+                person: await person.getDetailedInfo(),
                 user: user ? user.getUserInfo() : null
             }
         });
@@ -146,7 +151,7 @@ const createPerson = async (req, res) => {
         res.status(201).json({
             success: true,
             message: 'Persona creada exitosamente',
-            data: person.getDetailedInfo()
+            data: await person.getDetailedInfo()
         });
 
     } catch (error) {
@@ -158,75 +163,43 @@ const createPerson = async (req, res) => {
     }
 };
 
-// @desc    Crear múltiples personas (carga masiva)
+// @desc    Crear múltiples personas (carga masiva) - ahora encola job para procesamiento
 // @route   POST /api/persons/bulk
 // @access  Private (Admin/SuperAdmin)
 const createPersonsBulk = async (req, res) => {
     try {
-        const { persons, tipoPersona } = req.body;
+        // Se espera multipart/form-data con file y tipoPersona
+        const file = req.file;
+        const { tipoPersona } = req.body;
 
-        if (!Array.isArray(persons) || persons.length === 0) {
-            return res.status(400).json({
-                success: false,
-                message: 'Se requiere un array de personas'
-            });
+        if (!file) {
+            return res.status(400).json({ success: false, message: 'Archivo CSV requerido' });
         }
 
         if (!tipoPersona) {
-            return res.status(400).json({
-                success: false,
-                message: 'El tipo de persona es requerido para carga masiva'
-            });
+            return res.status(400).json({ success: false, message: 'El tipo de persona es requerido' });
         }
 
-        const createdPersons = [];
-        const errors = [];
+        const BulkJob = require('../models/bulkJob');
+        const { initAgenda } = require('../jobs/agenda');
 
-        // Procesar cada persona
-        for (let i = 0; i < persons.length; i++) {
-            try {
-                const personData = { ...persons[i], tipoPersona };
-
-                // Verificar duplicados
-                const existingPerson = await Person.findByDoc(personData.doc);
-                if (existingPerson) {
-                    errors.push({
-                        index: i + 1,
-                        data: personData,
-                        error: 'Ya existe una persona con ese documento'
-                    });
-                    continue;
-                }
-
-                const person = await Person.create(personData);
-                createdPersons.push(person.getBasicInfo());
-
-            } catch (personError) {
-                errors.push({
-                    index: i + 1,
-                    data: persons[i],
-                    error: personError.message
-                });
-            }
-        }
-
-        res.status(201).json({
-            success: true,
-            message: `${createdPersons.length} personas creadas exitosamente`,
-            data: {
-                createdPersons,
-                totalCreated: createdPersons.length,
-                totalErrors: errors.length,
-                errors: errors.length > 0 ? errors : undefined
-            }
+        // Crear registro de job
+        const bulk = await BulkJob.create({
+            filename: file.filename,
+            originalName: file.originalname,
+            tipoPersona,
+            status: 'queued',
+            createdBy: req.user ? req.user._id : undefined
         });
+
+        // Inicializar agenda y programar job
+        const agenda = await initAgenda();
+        await agenda.now('process-bulk-file', { filename: file.filename, originalName: file.originalname, tipoPersona, userId: req.user?._id, bulkJobId: bulk._id });
+
+        return res.status(202).json({ success: true, message: 'Carga encolada', jobId: bulk._id });
 
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: 'Error en carga masiva de personas',
-            error: error.message
-        });
+        res.status(500).json({ success: false, message: 'Error al encolar carga masiva', error: error.message });
     }
 };
 
@@ -274,7 +247,7 @@ const updatePerson = async (req, res) => {
         res.status(200).json({
             success: true,
             message: 'Persona actualizada exitosamente',
-            data: updatedPerson.getDetailedInfo()
+            data: await updatedPerson.getDetailedInfo()
         });
 
     } catch (error) {
@@ -544,11 +517,63 @@ const getPersonsWithoutAccount = async (req, res) => {
     }
 };
 
+// @desc    Obtener estado de un bulk job
+// @route   GET /api/persons/bulk/:id/status
+// @access  Private (Admin/SuperAdmin)
+const getBulkJobStatus = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const BulkJob = require('../models/bulkJob');
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: 'ID de job inválido' });
+        }
+
+        const job = await BulkJob.findById(id).lean();
+        if (!job) return res.status(404).json({ success: false, message: 'Job no encontrado' });
+
+        res.status(200).json({ success: true, data: job });
+
+    } catch (error) {
+        res.status(500).json({ success: false, message: 'Error al obtener estado del job', error: error.message });
+    }
+};
+
+// @desc    Descargar reporte de errores generado por el bulk job
+// @route   GET /api/persons/bulk/:id/report
+// @access  Private (Admin/SuperAdmin)
+const downloadBulkJobReport = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const BulkJob = require('../models/bulkJob');
+        const path = require('path');
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: 'ID de job inválido' });
+        }
+
+        const job = await BulkJob.findById(id).lean();
+        if (!job) return res.status(404).json({ success: false, message: 'Job no encontrado' });
+
+        if (!job.errorFile) {
+            return res.status(404).json({ success: false, message: 'No hay reporte de errores para este job' });
+        }
+
+        const reportPath = path.join(__dirname, '..', 'uploads', job.errorFile);
+        return res.download(reportPath, job.errorFile);
+
+    } catch (error) {
+        res.status(500).json({ success: false, message: 'Error al descargar reporte', error: error.message });
+    }
+};
+
 module.exports = {
     getPersons,
     getPersonById,
     createPerson,
     createPersonsBulk,
+    getBulkJobStatus,
+    downloadBulkJobReport,
     updatePerson,
     changePersonStatus,
     getPersonsByGrade,

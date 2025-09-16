@@ -3,11 +3,19 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const connectDB = require('./config/db');
+const { initAgenda } = require('./jobs/agenda');
 
 const app = express();
 
 // Conectar a la base de datos
 connectDB();
+
+// Inicializar agenda (job processor)
+initAgenda().then(() => {
+    console.log('✅ Agenda inicializada');
+}).catch(err => {
+    console.error('❌ Error inicializando Agenda:', err.message);
+});
 
 // Middlewares básicos
 app.use(cors());

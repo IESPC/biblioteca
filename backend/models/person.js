@@ -158,7 +158,7 @@ const PersonSchema = new mongoose.Schema({
 });
 
 // Índices para optimizar consultas
-PersonSchema.index({ doc: 1 });
+// Note: doc ya tiene unique: true en el schema, no necesita índice adicional
 PersonSchema.index({ tipoPersona: 1, estado: 1 });
 PersonSchema.index({ grado: 1, grupo: 1 });
 PersonSchema.index({ apellido1: 1, nombre1: 1 });
@@ -247,7 +247,14 @@ PersonSchema.methods.getBasicInfo = function() {
 };
 
 // Método para obtener información detallada
-PersonSchema.methods.getDetailedInfo = function() {
+PersonSchema.methods.getDetailedInfo = async function() {
+    // Buscar si esta persona tiene un usuario asociado
+    const User = require('./user');
+    const userInfo = await User.findOne({ 
+        personRef: this._id,
+        isActive: true 
+    }).select('username role estado isActive isMasterSuperAdmin');
+
     return {
         ...this.getBasicInfo(),
         apellido1: this.apellido1,
@@ -258,9 +265,30 @@ PersonSchema.methods.getDetailedInfo = function() {
         direccion: this.direccion,
         celular: this.celular,
         email: this.email,
+        fechaNacimiento: this.fechaNacimiento,
+        tipoDoc: this.tipoDoc,
+        // Campos específicos por tipo de persona
+        grado: this.grado,
+        grupo: this.grupo,
+        nivelEducativo: this.nivelEducativo,
+        materias: this.materias,
+        observaciones: this.observaciones,
         motivoEstado: this.motivoEstado,
         fechaRegistro: this.fechaRegistro,
-        fechaActualizacion: this.fechaActualizacion
+        fechaActualizacion: this.fechaActualizacion,
+        deletedAt: this.deletedAt,
+        createdAt: this.createdAt,
+        updatedAt: this.updatedAt,
+        // Información del usuario asociado
+        hasUser: !!userInfo,
+        userInfo: userInfo ? {
+            nombreUsuario: userInfo.username,
+            rol: userInfo.isMasterSuperAdmin ? 'MasterSuperAdmin' : 
+                 userInfo.role === 'superadmin' ? 'SuperAdmin' :
+                 userInfo.role === 'admin' ? 'Admin' : 'User',
+            estado: userInfo.estado || 'Activo',
+            isActive: userInfo.isActive
+        } : null
     };
 };
 

@@ -66,7 +66,7 @@ const UserSchema = new mongoose.Schema({
 });
 
 // Índices para optimizar consultas
-UserSchema.index({ username: 1 });
+// Note: username ya tiene unique: true en el schema, no necesita índice adicional
 UserSchema.index({ personRef: 1 });
 UserSchema.index({ role: 1, isActive: 1 });
 UserSchema.index({ tipoPersona: 1, isActive: 1 });

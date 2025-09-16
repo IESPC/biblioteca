@@ -30,9 +30,9 @@ export const getPersonsWithoutAccount = async (): Promise<ApiResponse<Person[]>>
   return apiRequest<ApiResponse<Person[]>>('/persons/without-account');
 };
 
-// Obtener todas las personas
+// Obtener todas las personas (sin límite para paginación frontend)
 export const getPersons = async (): Promise<ApiResponse<Person[]>> => {
-  return apiRequest<ApiResponse<Person[]>>('/persons');
+  return apiRequest<ApiResponse<Person[]>>('/persons?limit=9999');
 };
 
 // Obtener una persona específica
@@ -64,4 +64,35 @@ export const createPerson = async (personData: {
     method: 'POST',
     body: JSON.stringify(personData),
   });
+};
+
+// Actualizar persona
+export const updatePerson = async (personId: string, personData: Partial<Person>): Promise<ApiResponse<Person>> => {
+  return apiRequest<ApiResponse<Person>>(`/persons/${personId}`, {
+    method: 'PUT',
+    body: JSON.stringify(personData),
+  });
+};
+
+// Carga masiva: subir un CSV con varias personas
+export const uploadPersonsBulk = async (file: File, tipoPersona?: string): Promise<ApiResponse<Record<string, unknown>>> => {
+  const token = localStorage.getItem('token');
+  const form = new FormData();
+  form.append('file', file);
+  if (tipoPersona) form.append('tipoPersona', tipoPersona);
+
+  const response = await fetch(`${API_BASE_URL}/persons/bulk`, {
+    method: 'POST',
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: form,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ message: 'Error de red' }));
+    throw new Error(errorData.message || `HTTP ${response.status}`);
+  }
+
+  return response.json();
 };
