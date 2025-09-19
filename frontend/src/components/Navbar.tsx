@@ -1,30 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { authAPI } from '../api/auth';
+import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 import ChangePasswordModal from './ChangePasswordModal';
 import type { User, Person } from '../api/auth';
 
 interface NavbarProps {
   className?: string;
+  user: User | null;
+  person: Person | null;
+  setUser: React.Dispatch<React.SetStateAction<User | null>>;
+  setPerson: React.Dispatch<React.SetStateAction<Person | null>>;
 }
 
-const Navbar: React.FC<NavbarProps> = ({ className = '' }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [person, setPerson] = useState<Person | null>(null);
+const Navbar: React.FC<NavbarProps> = ({ 
+  className = '', 
+  user, 
+  person, 
+  setUser, 
+  setPerson 
+}) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
-  const navigate = useNavigate();
   const location = useLocation();
 
-  useEffect(() => {
-    // Cargar datos del usuario al montar el componente
-    const currentUser = authAPI.getCurrentUser();
-    const currentPerson = authAPI.getCurrentPerson();
-    
-    setUser(currentUser);
-    setPerson(currentPerson);
-  }, []);
+  // Hook de autenticación
+  const { logout } = useAuth({ setUser, setPerson });
 
   // Cerrar menús al hacer clic fuera
   useEffect(() => {
@@ -39,10 +40,7 @@ const Navbar: React.FC<NavbarProps> = ({ className = '' }) => {
   }, [isUserMenuOpen]);
 
   const handleLogout = () => {
-    authAPI.logout();
-    setUser(null);
-    setPerson(null);
-    navigate('/', { replace: true });
+    logout(); // Usar el hook que maneja todo correctamente
   };
 
   // Configuración de menús por rol - Mejorado para SuperAdmin
@@ -55,7 +53,7 @@ const Navbar: React.FC<NavbarProps> = ({ className = '' }) => {
           { path: '/dashboard/superadmin', label: 'Dashboard', icon: '📊', exact: true },
           { path: '/superadmin/usuarios', label: 'Usuarios', icon: '👥' },
           { path: '/superadmin/personas', label: 'Personas', icon: '👤' },
-          { path: '/superadmin/libros', label: 'Libros', icon: '📚' },
+          { path: '/adminbooks', label: 'Libros', icon: '📚' },
           { path: '/superadmin/prestamos', label: 'Préstamos', icon: '📖' },
           { path: '/superadmin/asistencia', label: 'Asistencia', icon: '📝' },
           { path: '/superadmin/espacios', label: 'Espacios', icon: '🏢' },
@@ -68,7 +66,7 @@ const Navbar: React.FC<NavbarProps> = ({ className = '' }) => {
           { path: '/dashboard/admin', label: 'Dashboard', icon: '🏠', exact: true },
           { path: '/admin/usuarios', label: 'Usuarios', icon: '👥' },
           { path: '/admin/personas', label: 'Personas', icon: '👤' },
-          { path: '/admin/libros', label: 'Libros', icon: '📚' },
+          { path: '/adminbooks', label: 'Libros', icon: '📚' },
           { path: '/admin/prestamos', label: 'Préstamos', icon: '📖' },
           { path: '/admin/asistencia', label: 'Asistencia', icon: '📝' },
           { path: '/admin/espacios', label: 'Espacios', icon: '🏢' },

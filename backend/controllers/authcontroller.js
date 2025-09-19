@@ -942,6 +942,14 @@ const validateAdminEmail = async (role, email, personId = null) => {
 // @access  Private (Admin/SuperAdmin con permisos específicos)
 const createUser = async (req, res) => {
     try {
+        console.log('🔧 createUser - Iniciando proceso...');
+        console.log('🔧 createUser - Datos recibidos:', req.body);
+        console.log('🔧 createUser - Usuario que ejecuta:', {
+            id: req.user._id,
+            role: req.user.role,
+            isMasterSuperAdmin: req.user.isMasterSuperAdmin
+        });
+
         const { personId, customUsername, role = 'user' } = req.body;
 
         // Validaciones básicas
@@ -1087,6 +1095,8 @@ const createUser = async (req, res) => {
         });
 
     } catch (error) {
+        console.error('🔧 createUser - Error capturado:', error);
+        console.error('🔧 createUser - Stack trace:', error.stack);
         res.status(500).json({ 
             success: false,
             message: 'Error interno del servidor', 

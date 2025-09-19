@@ -9,11 +9,24 @@ const LoanSchema = new mongoose.Schema({
     userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: [true, 'La referencia al usuario es requerida']
+        required: function() {
+            // Solo requerir userId si el status no es 'disponible'
+            return this.status !== 'disponible';
+        },
+        validate: {
+            validator: function(v) {
+                // Si el status es 'disponible', userId puede ser null
+                return this.status === 'disponible' || v != null;
+            },
+            message: 'userId es requerido para préstamos activos'
+        }
     },
     tipoPersona: {
         type: String,
-        required: [true, 'El tipo de persona es requerido'],
+        required: function() {
+            // Solo requerir tipoPersona si el status no es 'disponible'
+            return this.status !== 'disponible';
+        },
         enum: {
             values: ['Estudiante', 'Profesor', 'Colaborador', 'Publico'],
             message: 'El tipo de persona debe ser: Estudiante, Profesor, Colaborador o Publico'

@@ -8,7 +8,7 @@ const RoleBasedRedirect = () => {
   useEffect(() => {
     const user = authAPI.getCurrentUser();
     
-    if (user) {
+    if (user && user.role) {
       // Redirigir según el rol del usuario
       switch (user.role) {
         case 'superadmin':
@@ -24,6 +24,9 @@ const RoleBasedRedirect = () => {
           navigate('/dashboard/user', { replace: true });
           break;
       }
+    } else {
+      // Si no hay usuario, redirigir al home
+      navigate('/', { replace: true });
     }
   }, [navigate]);
 

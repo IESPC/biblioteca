@@ -105,82 +105,107 @@ const getBookById = async (req, res) => {
 // Crear nuevo libro
 const createBook = async (req, res) => {
     try {
-        const { 
-            title, 
-            author, 
-            isbn, 
-            genre, 
-            publishedYear, 
-            location, 
-            description, 
-            language, 
-            publisher, 
-            pages, 
-            initialCopies = 1 
-        } = req.body;
-
-        // Validaciones básicas
+        console.log('� === INICIO DE CREACIÓN DE LIBRO ===');
+        console.log('📝 req.body completo:', JSON.stringify(req.body, null, 2));
+        console.log('� req.file:', req.file ? 'Archivo presente' : 'Sin archivo');
+        console.log('📊 Headers:', req.headers['content-type']);
+        
+        // Extraer datos básicos primero
+        let { title, author, isbn } = req.body;
+        
+        console.log('� Campos básicos extraídos:', { title, author, isbn });
+        
+        // Validación básica
         if (!title || !author || !isbn) {
+            console.log('❌ Validación básica fallida');
             return res.status(400).json({
                 success: false,
-                message: 'Título, autor e ISBN son requeridos'
+                message: 'Título, autor e ISBN son requeridos',
+                received: { title, author, isbn }
             });
         }
-
-        // Verificar si ya existe un libro con ese ISBN
-        const bookExists = await Book.findOne({ isbn });
+        
+        // Verificar ISBN duplicado
+        console.log('🔍 Verificando ISBN duplicado...');
+        const bookExists = await Book.findOne({ isbn: isbn.toString().trim() });
         if (bookExists) {
+            console.log('❌ ISBN duplicado encontrado');
             return res.status(400).json({
                 success: false,
                 message: 'Ya existe un libro con este ISBN'
             });
         }
-
-        const book = new Book({
-            title,
-            author,
-            isbn,
-            genre,
-            publishedYear,
-            location,
-            description,
-            language,
-            publisher,
-            pages
-        });
-
-        await book.save();
         
-        // Crear las copias iniciales del libro
+        // Crear un libro con datos mínimos primero
+        console.log('📖 Creando libro con datos completos...');
+        const bookData = {
+            title: title.toString().trim(),
+            author: author.toString().trim(),
+            isbn: isbn.toString().trim(),
+            genre: req.body.genre ? (Array.isArray(req.body.genre) ? req.body.genre : [req.body.genre]) : [],
+            publishedYear: req.body.publishedYear ? parseInt(req.body.publishedYear) : undefined,
+            location: req.body.location ? req.body.location.toString().trim() : '',
+            description: req.body.description ? req.body.description.toString().trim() : '',
+            language: req.body.language ? req.body.language.toString().trim() : '',
+            publisher: req.body.publisher ? req.body.publisher.toString().trim() : '',
+            pages: req.body.pages ? parseInt(req.body.pages) : undefined,
+            estadoLibro: req.body.estadoLibro || 'Bueno',
+            grado: req.body.grado ? req.body.grado.toString().trim() : '',
+            initialCopies: req.body.initialCopies ? parseInt(req.body.initialCopies) : 1,
+            coverImage: req.body.coverImage || ''
+        };
+        
+        console.log('📝 Datos completos a insertar:', JSON.stringify(bookData, null, 2));
+        
+        const book = new Book(bookData);
+        
+        console.log('💾 Intentando guardar libro...');
+        await book.save();
+        console.log('✅ Libro guardado exitosamente con ID:', book._id);
+        
+        // Crear copias iniciales
+        console.log(`📋 Creando ${book.initialCopies} copias iniciales...`);
         const copies = [];
-        for (let i = 1; i <= initialCopies; i++) {
+        for (let i = 1; i <= book.initialCopies; i++) {
             copies.push({
                 bookId: book._id,
-                studentId: null,
                 copyNumber: i,
-                isBorrowed: false,
                 status: 'disponible',
+                isBorrowed: false,
+                userId: null,
+                tipoPersona: null,
                 loanStartDate: new Date(),
                 dueDate: new Date()
             });
         }
         
         await Loan.insertMany(copies);
+        console.log(`✅ ${copies.length} copias creadas exitosamente`);
         
-        // Obtener el libro con información de disponibilidad
+        // Obtener información de disponibilidad
         const availability = await book.getAvailabilityInfo();
+        console.log('📊 Disponibilidad:', availability);
         
+        // Respuesta completa con disponibilidad
         res.status(201).json({
             success: true,
-            message: `Libro creado exitosamente con ${initialCopies} copias`,
-            data: {
-                book,
-                availability
+            message: 'Libro creado exitosamente con copias',
+            data: { 
+                book: {
+                    ...book.toObject(),
+                    availability
+                }
             }
         });
         
     } catch (error) {
+        console.error('💥 Error completo:', error);
+        console.error('📍 Stack trace:', error.stack);
+        console.error('🏷️ Error name:', error.name);
+        console.error('💬 Error message:', error.message);
+        
         if (error.code === 11000) {
+            console.log('❌ Error de duplicado detectado');
             return res.status(400).json({
                 success: false,
                 message: 'Ya existe un libro con este ISBN'
@@ -190,7 +215,8 @@ const createBook = async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Error al crear el libro',
-            error: error.message
+            error: error.message,
+            details: error.toString()
         });
     }
 };
@@ -198,13 +224,49 @@ const createBook = async (req, res) => {
 // Actualizar un libro
 const updateBook = async (req, res) => {
     try {
+        console.log('📝 === INICIO DE ACTUALIZACIÓN DE LIBRO ===');
+        console.log('🆔 ID del libro:', req.params.id);
+        console.log('📊 req.body completo:', JSON.stringify(req.body, null, 2));
+        console.log('🖼️ req.file:', req.file ? 'Archivo presente' : 'Sin archivo');
+        console.log('🔗 coverImage en body:', req.body.coverImage || 'No hay coverImage en body');
+        
         const { id } = req.params;
-        const updates = req.body;
+        const updates = { ...req.body };
         
         // Remover campos que no se deben actualizar directamente
         delete updates._id;
         delete updates.createdAt;
         delete updates.updatedAt;
+        
+        // Procesamiento especial para arrays
+        if (updates.genre) {
+            try {
+                // Si viene como string JSON, parsearlo
+                if (typeof updates.genre === 'string' && updates.genre.startsWith('[')) {
+                    updates.genre = JSON.parse(updates.genre);
+                } else if (typeof updates.genre === 'string') {
+                    // Si es un string simple, convertirlo a array
+                    updates.genre = updates.genre.split(',').map(g => g.trim()).filter(g => g);
+                }
+            } catch (e) {
+                console.log('⚠️ Error parseando género, usando como string:', updates.genre);
+            }
+        }
+        
+        // Procesar autores - asegurar que sea siempre un string
+        if (updates.author) {
+            if (Array.isArray(updates.author)) {
+                // Si viene como array, convertir a string
+                updates.author = updates.author.join(', ');
+                console.log('✅ Autores convertidos de array a string:', updates.author);
+            } else if (typeof updates.author === 'string' && updates.author.includes(',')) {
+                // Normalizar autores múltiples si vienen como string con comas
+                updates.author = updates.author.split(',').map(a => a.trim()).join(', ');
+            }
+            console.log('📝 Author final:', updates.author, typeof updates.author);
+        }
+        
+        console.log('🔄 Datos a actualizar:', JSON.stringify(updates, null, 2));
         
         const book = await Book.findByIdAndUpdate(
             id,
@@ -222,19 +284,23 @@ const updateBook = async (req, res) => {
             });
         }
         
+        console.log('✅ Libro actualizado exitosamente');
+        
         // Obtener información de disponibilidad actualizada
-        const availability = await book.getAvailabilityInfo();
+        // const availability = await book.getAvailabilityInfo(); // TEMPORAL: comentado para debug
         
         res.status(200).json({
             success: true,
             message: 'Libro actualizado exitosamente',
             data: {
-                book,
-                availability
+                book
+                // availability // TEMPORAL: comentado para debug
             }
         });
         
     } catch (error) {
+        console.error('💥 Error actualizando libro:', error);
+        
         if (error.code === 11000) {
             return res.status(400).json({
                 success: false,
@@ -440,7 +506,8 @@ const createBulkBooks = async (req, res) => {
             });
         }
 
-        const createdBooks = await Book.insertMany(booksData, { ordered: false });
+    // Permitir coverImage, estadoLibro y grado en creación masiva
+    const createdBooks = await Book.insertMany(booksData, { ordered: false });
         
         // Crear copias iniciales para cada libro
         const allCopies = [];

@@ -22,6 +22,7 @@ export interface Person {
   apellido2?: string;
   nombre1: string;
   nombre2?: string;
+  nombreCompleto?: string; // Campo agregado para la respuesta de getBasicInfo()
   genero: 'Masculino' | 'Femenino';
   direccion?: string;
   celular?: string;

@@ -18,7 +18,8 @@ const BookSchema = new mongoose.Schema({
         required: [true, 'El ISBN es requerido'],
         unique: true,
         trim: true,
-        match: [/^(?:ISBN(?:-1[03])?:? )?(?=[0-9X]{10}$|(?=(?:[0-9]+[- ]){3})[- 0-9X]{13}$|97[89][0-9]{10}$|(?=(?:[0-9]+[- ]){4})[- 0-9]{17}$)(?:97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]+[- ]?[0-9]+[- ]?[0-9X]$/, 'Por favor ingrese un ISBN válido']
+        // Simplificar temporalmente el regex del ISBN
+        match: [/^[0-9X\-\s]{10,17}$/, 'Por favor ingrese un ISBN válido (10-17 caracteres, números, X y guiones)']
     },
     genre: {
         type: [String],
@@ -49,8 +50,26 @@ const BookSchema = new mongoose.Schema({
     language: {
         type: String,
         trim: true,
-        default: 'Español',
+        default: 'es', // Cambiar a código ISO
         maxLength: [50, 'El idioma no puede exceder 50 caracteres']
+    },
+    coverImage: {
+        type: String,
+        trim: true,
+        default: '',
+        maxLength: [500, 'La URL de la portada no puede exceder 500 caracteres']
+    },
+    estadoLibro: {
+        type: String,
+        enum: ['Bueno', 'Regular', 'Malo'],
+        default: 'Bueno',
+        required: true
+    },
+    grado: {
+        type: String,
+        trim: true,
+        default: '',
+        maxLength: [50, 'El grado no puede exceder 50 caracteres']
     },
     publisher: {
         type: String,
@@ -60,6 +79,12 @@ const BookSchema = new mongoose.Schema({
     pages: {
         type: Number,
         min: [1, 'El número de páginas debe ser mayor a 0']
+    },
+    initialCopies: {
+        type: Number,
+        default: 1,
+        min: [1, 'Debe haber al menos 1 copia'],
+        max: [999, 'No se pueden crear más de 999 copias']
     },
     isActive: {
         type: Boolean,
@@ -74,7 +99,13 @@ const BookSchema = new mongoose.Schema({
 });
 
 // Índices para optimizar búsquedas
-BookSchema.index({ title: 'text', author: 'text' });
+// Temporalmente comentado para evitar conflictos con language override
+// BookSchema.index({ title: 'text', author: 'text' }, { 
+//     default_language: 'spanish',
+//     language_override: 'idioma' // Usar un campo que no existe para evitar conflictos
+// });
+BookSchema.index({ title: 1 }); // Índice simple en lugar de texto
+BookSchema.index({ author: 1 }); // Índice simple en lugar de texto
 // Note: isbn ya tiene unique: true en el schema, no necesita índice adicional
 BookSchema.index({ genre: 1 });
 BookSchema.index({ isActive: 1 });

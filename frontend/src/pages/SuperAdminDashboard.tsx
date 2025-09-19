@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Navbar from '../components/Navbar';
 import { useLocation } from 'react-router-dom';
 import { personsAPI, attendanceAPI, spacesAPI, authAPI } from '../api/auth';
 import CreateUserModal from '../components/CreateUserModal';
@@ -157,6 +158,7 @@ const SuperAdminDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <Navbar user={user} person={person} setUser={setUser} setPerson={setPerson} />
       {/* Header del Dashboard */}
       <div className="bg-white shadow">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -429,7 +431,7 @@ const SuperAdminDashboard: React.FC = () => {
 
       </div>
 
-      {/* Modal para crear usuario */}
+  {/* Modal para crear usuario */}
       <CreateUserModal
         isOpen={showCreateAdmin}
         onClose={() => setShowCreateAdmin(false)}

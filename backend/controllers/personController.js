@@ -2,6 +2,7 @@ const Person = require('../models/person');
 const User = require('../models/user');
 const Loan = require('../models/loan');
 const mongoose = require('mongoose');
+const { buildPersonSearchQuery } = require('../utils/searchHelpers');
 
 // @desc    Obtener todas las personas con filtros
 // @route   GET /api/persons
@@ -10,7 +11,7 @@ const getPersons = async (req, res) => {
     try {
         const { 
             page = 1, 
-            limit = 50, 
+            limit, // No default limit - if not provided, load all
             search, 
             tipoPersona, 
             estado, 
@@ -19,39 +20,65 @@ const getPersons = async (req, res) => {
             tieneCuenta 
         } = req.query;
 
-        // Construir filtros
-        let filters = {};
+        // Log incoming query params for debugging
+        console.debug('[personController] getPersons req.query:', JSON.stringify(req.query));
+        // Log a masked version of the Authorization header (do NOT print the full token)
+        try {
+            const auth = req.headers && req.headers.authorization;
+            if (auth) {
+                const last4 = auth.slice(-4);
+                console.debug('[personController] getPersons auth (masked):', auth.length > 8 ? `${auth.slice(0,7)}***${last4}` : `***${last4}`);
+            } else {
+                console.debug('[personController] getPersons auth: <none>');
+            }
+        } catch (e) {
+            console.debug('[personController] getPersons auth: <error masking>');
+        }
+    // Filtros base igual que en getPersonsWithoutAccount, pero sin filtrar por tieneCuenta
+        let baseFilters = {
+            isActive: true,
+            estado: { $ne: 'Vetado' }
+        };
+        if (tipoPersona) baseFilters.tipoPersona = tipoPersona;
+        if (estado) baseFilters.estado = estado;
+        if (grado) baseFilters.grado = grado;
+        if (grupo) baseFilters.grupo = grupo;
+        // Solo filtrar por tieneCuenta si se pasa explícitamente
+        if (typeof tieneCuenta !== 'undefined') baseFilters.tieneCuenta = tieneCuenta === 'true';
 
-        if (search) {
-            filters.$or = [
-                { nombre1: { $regex: search, $options: 'i' } },
-                { nombre2: { $regex: search, $options: 'i' } },
-                { apellido1: { $regex: search, $options: 'i' } },
-                { apellido2: { $regex: search, $options: 'i' } },
-                { doc: { $regex: search, $options: 'i' } }
-            ];
+    // Aplicar búsqueda híbrida usando helper reutilizable
+    const filters = buildPersonSearchQuery(search, baseFilters);
+    console.debug('[personController] getPersons filters:', JSON.stringify(filters));
+
+        let persons;
+        let total;
+        // Si hay término de búsqueda, ignorar paginación y devolver hasta 500 resultados
+        if (search && search.trim()) {
+            persons = await Person.find(filters)
+                .limit(500)
+                .sort({ apellido1: 1, nombre1: 1 });
+            total = persons.length;
+        } else {
+            // Si no hay limit, cargar todas las personas sin paginación
+            if (!limit) {
+                persons = await Person.find(filters)
+                    .sort({ apellido1: 1, nombre1: 1 });
+                total = persons.length;
+            } else {
+                const options = {
+                    page: parseInt(page),
+                    limit: parseInt(limit),
+                    sort: { apellido1: 1, nombre1: 1 }
+                };
+                persons = await Person.find(filters)
+                    .limit(options.limit * 1)
+                    .skip((options.page - 1) * options.limit)
+                    .sort(options.sort);
+                total = await Person.countDocuments(filters);
+            }
         }
 
-        if (tipoPersona) filters.tipoPersona = tipoPersona;
-        if (estado) filters.estado = estado;
-        if (grado) filters.grado = grado;
-        if (grupo) filters.grupo = grupo;
-        if (tieneCuenta !== undefined) filters.tieneCuenta = tieneCuenta === 'true';
-
-        const options = {
-            page: parseInt(page),
-            limit: parseInt(limit),
-            sort: { apellido1: 1, nombre1: 1 }
-        };
-
-        const persons = await Person.find(filters)
-            .limit(options.limit * 1)
-            .skip((options.page - 1) * options.limit)
-            .sort(options.sort);
-
-        const total = await Person.countDocuments(filters);
-
-        // Obtener información detallada con datos de usuario
+        // Obtener información detallada (necesaria para el frontend)
         const personsWithDetails = await Promise.all(
             persons.map(async (person) => await person.getDetailedInfo())
         );
@@ -60,10 +87,10 @@ const getPersons = async (req, res) => {
             success: true,
             data: personsWithDetails,
             pagination: {
-                page: options.page,
-                limit: options.limit,
+                page: search && search.trim() ? 1 : (!limit ? 1 : parseInt(page)),
+                limit: search && search.trim() ? 500 : (!limit ? total : parseInt(limit)),
                 total,
-                pages: Math.ceil(total / options.limit)
+                pages: search && search.trim() ? 1 : (!limit ? 1 : Math.ceil(total / parseInt(limit)))
             }
         });
 
@@ -424,30 +451,14 @@ const getPersonsStats = async (req, res) => {
                 $group: {
                     _id: null,
                     total: { $sum: 1 },
-                    activos: {
-                        $sum: { $cond: [{ $eq: ['$estado', 'Activo'] }, 1, 0] }
-                    },
-                    suspendidos: {
-                        $sum: { $cond: [{ $eq: ['$estado', 'Suspendido'] }, 1, 0] }
-                    },
-                    vetados: {
-                        $sum: { $cond: [{ $eq: ['$estado', 'Vetado'] }, 1, 0] }
-                    },
-                    conCuenta: {
-                        $sum: { $cond: [{ $eq: ['$tieneCuenta', true] }, 1, 0] }
-                    },
-                    estudiantes: {
-                        $sum: { $cond: [{ $eq: ['$tipoPersona', 'Estudiante'] }, 1, 0] }
-                    },
-                    profesores: {
-                        $sum: { $cond: [{ $eq: ['$tipoPersona', 'Profesor'] }, 1, 0] }
-                    },
-                    colaboradores: {
-                        $sum: { $cond: [{ $eq: ['$tipoPersona', 'Colaborador'] }, 1, 0] }
-                    },
-                    publico: {
-                        $sum: { $cond: [{ $eq: ['$tipoPersona', 'Publico'] }, 1, 0] }
-                    }
+                    activos: { $sum: { $cond: [{ $eq: ['$estado', 'Activo'] }, 1, 0] } },
+                    suspendidos: { $sum: { $cond: [{ $eq: ['$estado', 'Suspendido'] }, 1, 0] } },
+                    vetados: { $sum: { $cond: [{ $eq: ['$estado', 'Vetado'] }, 1, 0] } },
+                    conCuenta: { $sum: { $cond: [{ $eq: ['$tieneCuenta', true] }, 1, 0] } },
+                    estudiantes: { $sum: { $cond: [{ $eq: ['$tipoPersona', 'Estudiante'] }, 1, 0] } },
+                    profesores: { $sum: { $cond: [{ $eq: ['$tipoPersona', 'Profesor'] }, 1, 0] } },
+                    colaboradores: { $sum: { $cond: [{ $eq: ['$tipoPersona', 'Colaborador'] }, 1, 0] } },
+                    publico: { $sum: { $cond: [{ $eq: ['$tipoPersona', 'Publico'] }, 1, 0] } }
                 }
             }
         ]);
@@ -483,29 +494,57 @@ const getPersonsStats = async (req, res) => {
 // @access  Private (Admin/SuperAdmin)
 const getPersonsWithoutAccount = async (req, res) => {
     try {
-        const { limit = 100, tipoPersona } = req.query;
+        const { limit = 500, tipoPersona, search } = req.query;
 
-        // Construir filtros
-        let filters = {
+        // Construir filtros base para personas sin cuenta
+        let baseFilters = {
             tieneCuenta: false,
             estado: { $ne: 'Vetado' },
             isActive: true
         };
 
-        // Filtrar por tipo de persona si se especifica
+        // Agregar filtro de tipo de persona
         if (tipoPersona) {
-            filters.tipoPersona = tipoPersona;
+            baseFilters.tipoPersona = tipoPersona;
         }
+
+        // Log incoming query params for debugging (compare with getPersons)
+        console.debug('[personController] getPersonsWithoutAccount req.query:', JSON.stringify(req.query));
+        // Log a masked version of the Authorization header (do NOT print the full token)
+        try {
+            const auth = req.headers && req.headers.authorization;
+            if (auth) {
+                const last4 = auth.slice(-4);
+                console.debug('[personController] getPersonsWithoutAccount auth (masked):', auth.length > 8 ? `${auth.slice(0,7)}***${last4}` : `***${last4}`);
+            } else {
+                console.debug('[personController] getPersonsWithoutAccount auth: <none>');
+            }
+        } catch (e) {
+            console.debug('[personController] getPersonsWithoutAccount auth: <error masking>');
+        }
+    // Aplicar búsqueda híbrida usando helper reutilizable
+    const filters = buildPersonSearchQuery(search, baseFilters);
+    console.debug('[personController] getPersonsWithoutAccount filters:', JSON.stringify(filters));
 
         const persons = await Person.find(filters)
             .limit(parseInt(limit))
-            .sort({ apellido1: 1, nombre1: 1 });
+            .sort({ 
+                tipoPersona: 1,
+                apellido1: 1, 
+                nombre1: 1 
+            });
+        console.debug('[personController] getPersonsWithoutAccount raw count:', persons.length);
+
+        // Obtener información detallada (consistente con getPersons)
+        const personsWithDetails = await Promise.all(
+            persons.map(async (person) => await person.getDetailedInfo())
+        );
 
         res.status(200).json({
             success: true,
-            data: persons.map(person => person.getBasicInfo()),
-            count: persons.length,
-            message: `${persons.length} personas sin cuenta encontradas`
+            data: personsWithDetails,
+            count: personsWithDetails.length,
+            message: `${personsWithDetails.length} personas sin cuenta encontradas`
         });
 
     } catch (error) {

@@ -26,13 +26,39 @@ const apiRequest = async <T>(endpoint: string, options: RequestInit = {}): Promi
 };
 
 // Obtener personas sin cuenta de usuario
-export const getPersonsWithoutAccount = async (): Promise<ApiResponse<Person[]>> => {
-  return apiRequest<ApiResponse<Person[]>>('/persons/without-account');
+export const getPersonsWithoutAccount = async (search?: string): Promise<ApiResponse<Person[]>> => {
+  const params = new URLSearchParams();
+  if (search && search.trim()) {
+    params.append('search', search.trim());
+  }
+  
+  const queryString = params.toString();
+  const endpoint = queryString ? `/persons/without-account?${queryString}` : '/persons/without-account';
+  // Debug: mostrar en consola la URL que se va a llamar
+  try { console.log('[api/persons] GET', endpoint); } catch { /* ignore logging errors */ }
+  
+  return apiRequest<ApiResponse<Person[]>>(endpoint);
 };
 
-// Obtener todas las personas (sin límite para paginación frontend)
-export const getPersons = async (): Promise<ApiResponse<Person[]>> => {
-  return apiRequest<ApiResponse<Person[]>>('/persons?limit=9999');
+// Obtener todas las personas (sin límite para carga inicial, limit=500 para búsquedas)
+export const getPersons = async (search?: string): Promise<ApiResponse<Person[]>> => {
+  const params = new URLSearchParams();
+  
+  if (search && search.trim()) {
+    // Solo limitar cuando hay búsqueda para evitar sobrecargar el backend
+    params.append('limit', '500');
+  }
+  // Si no hay search, no añadir limit para cargar todas las personas
+  
+  if (search && search.trim()) {
+    params.append('search', search.trim());
+  }
+  
+  const queryString = params.toString();
+  const endpoint = `/persons?${queryString}`;
+  // Debug: mostrar en consola la URL que se va a llamar
+  try { console.log('[api/persons] GET', endpoint); } catch { /* ignore logging errors */ }
+  return apiRequest<ApiResponse<Person[]>>(endpoint);
 };
 
 // Obtener una persona específica

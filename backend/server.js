@@ -22,6 +22,11 @@ app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
 
+// Servir archivos estáticos (imágenes de portadas)
+const path = require('path');
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+console.log('✅ Archivos estáticos configurados: /uploads');
+
 // Ruta de prueba y estado de la API
 app.get('/', (req, res) => {
     res.status(200).json({ 

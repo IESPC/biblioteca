@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Person } from '../types';
-import { getPersonsWithoutAccount } from '../api/persons';
 import { createUser, createUserWithPerson } from '../api/users';
+import { usePersonSearch } from '../hooks/usePersonSearch';
 
 interface CreateUserModalProps {
   isOpen: boolean;
@@ -23,13 +23,41 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
   const [activeTab, setActiveTab] = useState<TabType>('existing');
   const [loading, setLoading] = useState(false);
 
+  // Usar el hook de búsqueda reutilizable para personas sin cuenta
+  const {
+    persons,
+    loading: loadingPersons,
+    error: personsError,
+    searchPersons
+  } = usePersonSearch({ 
+    withoutAccount: true, // Solo personas sin cuenta
+    debounceMs: 500, // Debounce más largo para búsquedas
+    autoLoad: true // Cargar automáticamente
+  });
+
+  // Debug: indicar que el modal instanció el hook
+  console.log('[CreateUserModal] usePersonSearch instantiated', { withoutAccount: true });
+
   // Estados para pestaña "Seleccionar Persona Existente"
-  const [persons, setPersons] = useState<Person[]>([]);
   const [selectedPersonId, setSelectedPersonId] = useState('');
   const [selectedRole, setSelectedRole] = useState<'user' | 'admin' | 'superadmin'>('user');
   const [customUsername, setCustomUsername] = useState('');
-  const [loadingPersons, setLoadingPersons] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Actualizar búsqueda del hook cuando cambie searchTerm
+  useEffect(() => {
+    searchPersons(searchTerm);
+  }, [searchTerm, searchPersons]);
+
+  // Debug: mostrar resumen legible de personas recibidas en el modal
+  useEffect(() => {
+    try {
+      const sample = persons.slice(0, 10).map(p => `${p._id} / ${p.nombre1 || ''} ${p.apellido1 || ''}`.trim());
+      console.log('[CreateUserModal] persons recibidos', { length: persons.length, sample });
+    } catch {
+      // noop
+    }
+  }, [persons]);
 
   // Estados para pestaña "Crear Persona y Usuario"
   const [newUserData, setNewUserData] = useState({
@@ -62,36 +90,6 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
     
     observaciones: ''
   });
-
-  // Obtener personas sin cuenta para la primera pestaña
-  useEffect(() => {
-    if (isOpen && activeTab === 'existing') {
-      loadPersons();
-    }
-  }, [isOpen, activeTab]);
-
-  const loadPersons = async () => {
-    try {
-      setLoadingPersons(true);
-      const response = await getPersonsWithoutAccount();
-      if (response.success && Array.isArray(response.data)) {
-        setPersons(response.data);
-      }
-    } catch (error) {
-      console.error('Error cargando personas:', error);
-    } finally {
-      setLoadingPersons(false);
-    }
-  };
-
-  // Filtrar personas por búsqueda
-  const filteredPersons = persons.filter(person =>
-    person.nombre1.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (person.nombre2 && person.nombre2.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    person.apellido1.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (person.apellido2 && person.apellido2.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    person.doc.includes(searchTerm)
-  );
 
   // Determinar roles disponibles según el usuario actual
   const availableRoles = () => {
@@ -164,11 +162,19 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
     try {
       setLoading(true);
       
+      console.log('🚀 Enviando datos para crear usuario:', {
+        personId: selectedPersonId,
+        role: selectedRole,
+        customUsername: customUsername || undefined
+      });
+      
       const response = await createUser({
         personId: selectedPersonId,
         role: selectedRole,
         ...(customUsername && { customUsername })
       });
+
+      console.log('✅ Respuesta del servidor:', response);
 
       if (response.success && response.data) {
         const selectedPerson = persons.find(p => p._id === selectedPersonId);
@@ -269,7 +275,7 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
     setSelectedPersonId('');
     setSelectedRole('user');
     setCustomUsername('');
-    setSearchTerm('');
+    setSearchTerm(''); // Usar setSearchTerm del hook
     
     // Reset segunda pestaña
     setNewUserData({
@@ -384,13 +390,18 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Buscar Persona
                 </label>
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Buscar por nombre o documento..."
-                  className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Buscar por nombre o documento..."
+                    className="flex-1 p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  ℹ️ Solo se muestran personas que no tienen cuenta de usuario
+                </p>
               </div>
 
               {/* Lista de personas */}
@@ -398,15 +409,23 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Seleccionar Persona
                 </label>
+                
+                {/* Mostrar error si existe */}
+                {personsError && (
+                  <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-700">
+                    Error: {personsError}
+                  </div>
+                )}
+                
                 <div className="border border-gray-300 rounded-md max-h-60 overflow-y-auto">
                   {loadingPersons ? (
                     <div className="p-4 text-center text-gray-500">Cargando personas...</div>
-                  ) : filteredPersons.length === 0 ? (
+                  ) : persons.length === 0 ? (
                     <div className="p-4 text-center text-gray-500">
                       {searchTerm ? 'No se encontraron personas' : 'No hay personas sin cuenta'}
                     </div>
                   ) : (
-                    filteredPersons.map(person => (
+                    persons.map((person: Person) => (
                       <label
                         key={person._id}
                         className={`block p-3 cursor-pointer hover:bg-gray-50 border-b border-gray-100 last:border-b-0 ${
@@ -422,12 +441,13 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
                           className="mr-3"
                         />
                         <div>
-                          <div className="font-medium">
-                            {person.nombre1} {person.nombre2 || ''} {person.apellido1} {person.apellido2 || ''}
+                          <div className="font-medium text-gray-900">
+                            {person.nombreCompleto || `🔍 Persona ${person.doc} (Sin nombre registrado)`}
                           </div>
                           <div className="text-sm text-gray-600">
-                            {person.doc} - {person.tipoPersona}
-                            {person.grado && ` - ${person.grado}${person.grupo ? ` ${person.grupo}` : ''}`}
+                            📄 {person.doc} • 👤 {person.tipoPersona}
+                            {person.grupo && ` • 👥 ${person.grupo}`}
+                            {person.email && ` • 📧 ${person.email}`}
                           </div>
                         </div>
                       </label>

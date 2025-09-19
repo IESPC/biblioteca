@@ -238,6 +238,7 @@ PersonSchema.methods.getBasicInfo = function() {
         nombreCompleto: this.getNombreCompleto(),
         tipoPersona: this.tipoPersona,
         estado: this.estado,
+        motivoEstado: this.motivoEstado,
         tieneCuenta: this.tieneCuenta,
         grado: this.grado,
         grupo: this.grupo,

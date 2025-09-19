@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import type { User } from '../api/auth';
-import type { Person, UserUpdateData } from '../types';
+import Navbar from '../components/Navbar';
+import type { User, Person } from '../api/auth';
+import type { UserUpdateData } from '../types';
 import EditUserModal from '../components/EditUserModal';
-import { getUsers, updateUser, getUserAudit } from '../api/users';
+import { getUsers, updateUser } from '../api/users';
 
 interface UserManagementProps {
   currentUserRole: 'superadmin' | 'admin' | 'user';
@@ -16,13 +17,22 @@ interface UserWithDetails extends User {
 }
 
 const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) => {
+  // Estados para Navbar
+  const [user, setUser] = useState<User | null>(null);
+  const [person, setPerson] = useState<Person | null>(null);
+  useEffect(() => {
+    const savedUser = localStorage.getItem('user');
+    const savedPerson = localStorage.getItem('person');
+    if (savedUser) setUser(JSON.parse(savedUser));
+    if (savedPerson) setPerson(JSON.parse(savedPerson) as Person);
+  }, []);
+
   const [users, setUsers] = useState<UserWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  
   // Estados para edición
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserWithDetails | null>(null);
@@ -122,14 +132,15 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
         });
         
         if (userWithPerson && userWithPerson.person) {
-          // Actualizar el usuario en la lista local con los datos de persona
+          // Adaptar el objeto persona para que tenga el campo id requerido por el tipo Person
+          const personaApi = userWithPerson.person;
+          const personaTyped: Person = { ...personaApi, id: (personaApi as any)._id || '' } as unknown as Person;
           const updatedUser: UserWithDetails = {
             ...user,
-            person: userWithPerson.person
+            person: personaTyped
           };
-          
           setSelectedUser(updatedUser);
-          setSelectedPerson(userWithPerson.person);
+          setSelectedPerson(personaTyped);
           setShowEditModal(true);
         } else {
           alert('No se pudieron cargar los datos de la persona');
@@ -285,6 +296,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
 
   return (
     <div className="min-h-screen bg-gray-100">
+      <Navbar user={user} person={person} setUser={setUser} setPerson={setPerson} />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">

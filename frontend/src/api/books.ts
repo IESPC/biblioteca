@@ -4,9 +4,16 @@ const API_BASE_URL = 'http://localhost:5000/api';
 // Función helper para hacer requests
 const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
   const url = `${API_BASE_URL}${endpoint}`;
+  
+  // No agregar Content-Type si el body es FormData
+  const headers: Record<string, string> = {};
+  if (!(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+  
   const config: RequestInit = {
     headers: {
-      'Content-Type': 'application/json',
+      ...headers,
       ...options.headers,
     },
     ...options,
@@ -32,7 +39,7 @@ export interface Book {
   title: string;
   author: string;
   isbn: string;
-  genre: string;
+  genre: string[]; // Cambiar a array para coincidir con el backend
   publishedYear: number;
   location?: string;
   description?: string;
@@ -42,6 +49,15 @@ export interface Book {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  coverImage?: string;
+  estadoLibro: 'Bueno' | 'Regular' | 'Malo';
+  grado?: string;
+  availability?: {
+    totalCopies: number;
+    availableCopies: number;
+    borrowedCopies: number;
+    isAvailable: boolean;
+  };
 }
 
 export interface BookAvailability {
@@ -106,11 +122,20 @@ export const booksApi = {
     apiRequest(`/books/${id}/availability`),
 
   // Crear libro
-  create: (bookData: Omit<Book, '_id' | 'createdAt' | 'updatedAt' | 'isActive'> & { initialCopies?: number }) => 
-    apiRequest('/books', {
-      method: 'POST',
-      body: JSON.stringify(bookData),
-    }),
+  create: (bookData: Omit<Book, '_id' | 'createdAt' | 'updatedAt' | 'isActive'> & { initialCopies?: number } | FormData) => {
+    // Si es FormData, enviar directamente
+    if (bookData instanceof FormData) {
+      return apiRequest('/books', {
+        method: 'POST',
+        body: bookData,
+      });
+    } else {
+      return apiRequest('/books', {
+        method: 'POST',
+        body: JSON.stringify(bookData),
+      });
+    }
+  },
 
   // Crear múltiples libros
   createBulk: (books: Array<Omit<Book, '_id' | 'createdAt' | 'updatedAt' | 'isActive'> & { initialCopies?: number }>) =>
@@ -120,12 +145,25 @@ export const booksApi = {
     }),
 
   // Actualizar libro
-  update: (id: string, bookData: Partial<Omit<Book, '_id' | 'createdAt' | 'updatedAt'>>) =>
-    apiRequest(`/books/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(bookData),
-    }),
+  update: (id: string, bookData: Partial<Omit<Book, '_id' | 'createdAt' | 'updatedAt'>> | FormData) => {
+    // Si es FormData, enviar directamente
+    if (bookData instanceof FormData) {
+      return apiRequest(`/books/${id}`, {
+        method: 'PUT',
+        body: bookData,
+      });
+    } else {
+      return apiRequest(`/books/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(bookData),
+      });
+    }
+  },
 
   // Eliminar libro (soft delete)
   delete: (id: string) => apiRequest(`/books/${id}`, { method: 'DELETE' }),
 };
+
+// Función de conveniencia para actualizar libro
+export const updateBook = (id: string, bookData: Partial<Omit<Book, '_id' | 'createdAt' | 'updatedAt'>> | FormData) => 
+  booksApi.update(id, bookData);

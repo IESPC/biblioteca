@@ -114,6 +114,25 @@ const PersonsTable: React.FC<PersonsTableProps> = ({
                     
                     {/* Estado del Usuario */}
                     <div className="text-xs space-y-1.5">
+                      {/* Estado de la Persona */}
+                      <div className="flex items-center space-x-1.5">
+                        <span>🔰</span>
+                        <span className={`inline-flex px-1.5 py-0.5 text-xs font-medium rounded ${
+                          person.estado === 'Activo' ? 'bg-green-100 text-green-800' :
+                          person.estado === 'Suspendido' ? 'bg-yellow-100 text-yellow-800' :
+                          person.estado === 'Vetado' ? 'bg-red-100 text-red-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {person.estado}
+                        </span>
+                        {person.motivoEstado && (
+                          <span className="text-gray-500" title={person.motivoEstado}>
+                            ℹ️
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Estado del Usuario */}
                       {person.hasUser && person.userInfo ? (
                         <div className="space-y-1">
                           <div className="flex items-center space-x-1.5 text-gray-600">

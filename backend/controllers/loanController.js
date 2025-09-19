@@ -71,7 +71,7 @@ const createLoan = async (req, res) => {
             await existingCopy.save();
             
             const populatedLoan = await Loan.findById(existingCopy._id)
-                .populate('bookId', 'title author isbn')
+                .populate('bookId', 'title author isbn coverImage')
                 .populate('userId', 'username tipoPersona personRef');
             
             return res.status(200).json({
@@ -100,7 +100,7 @@ const createLoan = async (req, res) => {
         await loan.save();
         
         const populatedLoan = await Loan.findById(loan._id)
-            .populate('bookId', 'title author isbn')
+            .populate('bookId', 'title author isbn coverImage')
             .populate('userId', 'username tipoPersona personRef');
         
         res.status(201).json({
@@ -128,7 +128,7 @@ const returnBook = async (req, res) => {
         const { returnedBy = 'Sistema', notes = '', condition = 'bueno' } = req.body;
         
         const loan = await Loan.findById(id)
-            .populate('bookId', 'title author isbn')
+            .populate('bookId', 'title author isbn coverImage')
             .populate('userId', 'username tipoPersona personRef');
         
         if (!loan) {
@@ -181,7 +181,7 @@ const postponeLoan = async (req, res) => {
         const { additionalDays = 7, reason = '' } = req.body;
         
         const loan = await Loan.findById(id)
-            .populate('bookId', 'title author isbn')
+            .populate('bookId', 'title author isbn coverImage')
             .populate('userId', 'username tipoPersona personRef');
         
         if (!loan) {
@@ -255,7 +255,7 @@ const getLoansByUser = async (req, res) => {
         };
         
         const loans = await Loan.find(filters)
-            .populate('bookId', 'title author isbn location')
+            .populate('bookId', 'title author isbn location coverImage')
             .sort({ createdAt: -1 })
             .limit(options.limit * 1)
             .skip((options.page - 1) * options.limit);
@@ -307,7 +307,7 @@ const getOverdueLoans = async (req, res) => {
         );
         
         const overdueLoans = await Loan.find({ status: 'atrasado' })
-            .populate('bookId', 'title author isbn location')
+            .populate('bookId', 'title author isbn location coverImage')
             .populate('userId', 'username tipoPersona personRef')
             .sort({ dueDate: 1 })
             .limit(options.limit * 1)
@@ -381,7 +381,7 @@ const getLoanHistory = async (req, res) => {
         };
         
         const loans = await Loan.find(filters)
-            .populate('bookId', 'title author isbn location')
+            .populate('bookId', 'title author isbn location coverImage')
             .populate('userId', 'username tipoPersona personRef')
             .sort({ createdAt: -1 })
             .limit(options.limit * 1)

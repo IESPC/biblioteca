@@ -70,7 +70,8 @@ const getDashboard = async (req, res) => {
                     book: {
                         title: '$book.title',
                         author: '$book.author',
-                        isbn: '$book.isbn'
+                        isbn: '$book.isbn',
+                        coverImage: '$book.coverImage'
                     },
                     loanCount: 1
                 }
@@ -140,7 +141,7 @@ const getLoanReport = async (req, res) => {
                 $lte: end
             }
         })
-        .populate('bookId', 'title author isbn genre')
+    .populate('bookId', 'title author isbn genre coverImage')
         .populate('userId', 'username tipoPersona personRef')
         .sort({ loanStartDate: -1 });
 
@@ -228,7 +229,8 @@ const getPopularBooksReport = async (req, res) => {
                         title: '$book.title',
                         author: '$book.author',
                         isbn: '$book.isbn',
-                        genre: '$book.genre'
+                        genre: '$book.genre',
+                        coverImage: '$book.coverImage'
                     },
                     totalLoans: 1,
                     currentlyBorrowed: 1,
