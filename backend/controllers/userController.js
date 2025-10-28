@@ -71,10 +71,13 @@ const getUsers = async (req, res) => {
             .select('-password')
             .sort({ username: 1 });
         
-        const usersWithPersonData = users.map(user => ({
-            ...user.toObject(),
-            person: user.personRef ? user.personRef.getDetailedInfo() : null
-        }));
+        // Esperar todas las promesas de getDetailedInfo en paralelo
+        const usersWithPersonData = await Promise.all(
+            users.map(async (user) => ({
+                ...user.toObject(),
+                person: user.personRef ? await user.personRef.getDetailedInfo() : null
+            }))
+        );
         
         res.status(200).json({
             success: true,
@@ -364,10 +367,188 @@ const getSystemAudit = async (req, res) => {
     }
 };
 
+const createUsersByGrade = async (req, res) => {
+    try {
+        const { role: userRole } = req.user;
+        const { grado, tipoPersona = 'Estudiante', grupo } = req.body;
+
+        // Solo SuperAdmin puede crear usuarios masivamente
+        if (userRole !== 'superadmin') {
+            return res.status(403).json({
+                success: false,
+                message: 'Solo el SuperAdministrador puede crear usuarios masivamente'
+            });
+        }
+
+        if (!grado) {
+            return res.status(400).json({
+                success: false,
+                message: 'El grado es requerido'
+            });
+        }
+
+        // Construir consulta para buscar personas
+        const query = {
+            grado: grado,
+            tipoPersona: tipoPersona,
+            tieneCuenta: false,
+            estado: { $ne: 'Vetado' },
+            isActive: true
+        };
+
+        // Agregar filtro por grupo si se especifica
+        if (grupo) {
+            query.grupo = grupo;
+        }
+
+        console.log('🔍 [DEBUG] Consulta para buscar personas:', JSON.stringify(query, null, 2));
+
+        // Buscar personas del grado especificado que no tienen cuenta de usuario
+        const personsWithoutAccount = await Person.find(query);
+
+        console.log(`🔍 [DEBUG] Personas encontradas sin cuenta: ${personsWithoutAccount.length}`);
+
+        if (personsWithoutAccount.length === 0) {
+            const grupoText = grupo ? ` y grupo ${grupo}` : '';
+            return res.status(200).json({
+                success: true,
+                message: `No hay personas del grado ${grado}${grupoText} (${tipoPersona}) sin cuenta de usuario`,
+                createdCount: 0,
+                skippedCount: 0,
+                totalFound: 0
+            });
+        }
+
+        // Debug: mostrar detalles de las primeras 3 personas encontradas
+        console.log('🔍 [DEBUG] Primeras 3 personas encontradas:');
+        personsWithoutAccount.slice(0, 3).forEach((person, index) => {
+            console.log(`  ${index + 1}. Doc: ${person.doc}, Nombre: ${person.nombre1} ${person.apellido1}, tieneCuenta: ${person.tieneCuenta}`);
+        });
+
+        let createdCount = 0;
+        let skippedCount = 0;
+        const errors = [];
+        const createdUsers = []; // Array para almacenar credenciales de usuarios creados
+
+        // Crear usuarios para cada persona
+        for (const person of personsWithoutAccount) {
+            try {
+                console.log(`🔄 [DEBUG] Procesando persona: ${person.doc} - ${person.nombre1} ${person.apellido1}`);
+
+                // Verificar si ya existe un usuario con ese documento
+                const existingUser = await User.findOne({
+                    username: person.doc.toString()
+                });
+
+                if (existingUser) {
+                    console.log(`⏭️ [DEBUG] Usuario ya existe para documento ${person.doc}, omitiendo`);
+                    skippedCount++;
+                    continue;
+                }
+
+                console.log(`✅ [DEBUG] Creando usuario para documento ${person.doc}`);
+
+                // Crear usuario con documento como username y contraseña por defecto
+                const newUser = await User.create({
+                    username: person.doc.toString(),
+                    password: person.doc.toString(), // Contraseña por defecto es el documento
+                    role: 'user',
+                    personRef: person._id,
+                    tipoPersona: person.tipoPersona,
+                    grupo: person.grupo || null, // Copiar grupo de la persona
+                    isActive: true,
+                    mustChangePassword: true, // Obligar cambio en primer login
+                    firstLogin: true,
+                    createdBy: req.user.id
+                });
+
+                // Marcar la persona como que tiene cuenta
+                await Person.findByIdAndUpdate(person._id, { tieneCuenta: true });
+
+                // Crear entrada de auditoría
+                await Audit.createEntry({
+                    userId: req.user.id,
+                    targetUserId: newUser._id,
+                    targetPersonId: person._id,
+                    action: 'CREATE',
+                    field: 'bulk_creation',
+                    oldValue: null,
+                    newValue: { grado, tipoPersona, grupo },
+                    ip: req.ip,
+                    userAgent: req.get('User-Agent')
+                });
+
+                console.log(`✅ [DEBUG] Usuario creado exitosamente: ${newUser.username}`);
+                createdCount++;
+
+                // Guardar credenciales para mostrar al admin
+                createdUsers.push({
+                    nombre: `${person.nombre1} ${person.nombre2 || ''} ${person.apellido1} ${person.apellido2 || ''}`.trim(),
+                    documento: person.doc.toString(),
+                    username: person.doc.toString(),
+                    password: person.doc.toString(), // Contraseña temporal
+                    grupo: person.grupo || 'N/A',
+                    tipoPersona: person.tipoPersona
+                });
+
+            } catch (error) {
+                console.error(`❌ [DEBUG] Error creando usuario para persona ${person.doc}:`, error);
+                errors.push({
+                    personDoc: person.doc,
+                    personName: `${person.nombre1} ${person.apellido1}`,
+                    error: error.message
+                });
+                skippedCount++;
+            }
+        }
+
+        // Si hubo errores de validación, devolver error
+        if (errors.length > 0 && createdCount === 0) {
+            const grupoText = grupo ? ` y grupo ${grupo}` : '';
+            return res.status(400).json({
+                success: false,
+                message: `Error al crear usuarios. Todas las personas tuvieron errores de validación.`,
+                errors: errors,
+                totalFound: personsWithoutAccount.length,
+                filters: { grado, tipoPersona, grupo }
+            });
+        }
+
+        const grupoText = grupo ? ` y grupo ${grupo}` : '';
+        
+        console.log(`📤 [DEBUG] Enviando respuesta con ${createdUsers.length} credenciales`);
+        console.log(`📤 [DEBUG] Primeras 2 credenciales:`, createdUsers.slice(0, 2));
+        
+        res.status(200).json({
+            success: true,
+            message: `Proceso completado. ${createdCount} usuarios creados, ${skippedCount} omitidos`,
+            createdCount,
+            skippedCount,
+            createdUsers, // ⭐ Incluir credenciales de usuarios creados
+            errors: errors.length > 0 ? errors : undefined,
+            totalFound: personsWithoutAccount.length,
+            filters: { grado, tipoPersona, grupo },
+            debug: {
+                query: query,
+                personsFound: personsWithoutAccount.length,
+                personsProcessed: createdCount + skippedCount
+            }
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Error al crear usuarios por grado',
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     getUsers,
     getUser,
     updateUser,
     getUserAudit,
-    getSystemAudit
+    getSystemAudit,
+    createUsersByGrade
 };

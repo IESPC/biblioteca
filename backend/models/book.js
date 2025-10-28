@@ -11,12 +11,11 @@ const BookSchema = new mongoose.Schema({
         type: String,
         required: [true, 'El autor es requerido'],
         trim: true,
-        maxLength: [100, 'El autor no puede exceder 100 caracteres']
+        maxLength: [300, 'El autor no puede exceder 300 caracteres']
     },
     isbn: {
         type: String,
         required: [true, 'El ISBN es requerido'],
-        unique: true,
         trim: true,
         // Simplificar temporalmente el regex del ISBN
         match: [/^[0-9X\-\s]{10,17}$/, 'Por favor ingrese un ISBN válido (10-17 caracteres, números, X y guiones)']
@@ -121,13 +120,20 @@ BookSchema.virtual('basicInfo').get(function() {
     };
 });
 
-// Método para obtener la disponibilidad (se calculará con el modelo Loan)
+// Método para obtener la disponibilidad (calcula copias por ISBN)
 BookSchema.methods.getAvailabilityInfo = async function() {
+    const Book = mongoose.model('Book');
     const Loan = mongoose.model('Loan');
     
-    const availability = await Loan.getBookAvailability(this._id);
+    // Encontrar TODAS las copias con el mismo ISBN
+    const allCopies = await Book.find({ 
+        isbn: this.isbn, 
+        isActive: true 
+    }).select('_id');
     
-    if (availability.length === 0) {
+    const totalCopies = allCopies.length;
+    
+    if (totalCopies === 0) {
         return {
             totalCopies: 0,
             availableCopies: 0,
@@ -136,10 +142,22 @@ BookSchema.methods.getAvailabilityInfo = async function() {
         };
     }
     
-    const info = availability[0];
+    // Obtener IDs de todas las copias
+    const copyIds = allCopies.map(copy => copy._id);
+    
+    // Contar cuántas están prestadas actualmente (usar flag isBorrowed para evitar conflictos de idioma)
+    const borrowedCount = await Loan.countDocuments({
+        bookId: { $in: copyIds },
+        isBorrowed: true
+    });
+    
+    const availableCopies = totalCopies - borrowedCount;
+    
     return {
-        ...info,
-        isAvailable: info.availableCopies > 0
+        totalCopies,
+        availableCopies,
+        borrowedCopies: borrowedCount,
+        isAvailable: availableCopies > 0
     };
 };
 

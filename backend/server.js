@@ -4,11 +4,23 @@ const cors = require('cors');
 const morgan = require('morgan');
 const connectDB = require('./config/db');
 const { initAgenda } = require('./jobs/agenda');
+const { initializePermissionSystem } = require('./utils/initializePermissions');
 
 const app = express();
 
 // Conectar a la base de datos
 connectDB();
+
+// Inicializar sistema de permisos después de conectar la base de datos
+setTimeout(async () => {
+    try {
+        const { initializePermissionSystem } = require('./utils/initializePermissions');
+        await initializePermissionSystem();
+        console.log('✅ Sistema de permisos inicializado');
+    } catch (error) {
+        console.error('❌ Error inicializando sistema de permisos:', error.message);
+    }
+}, 2000); // Pequeño delay para asegurar que la conexión esté establecida
 
 // Inicializar agenda (job processor)
 initAgenda().then(() => {
@@ -41,6 +53,7 @@ app.get('/', (req, res) => {
             users: '/api/users',
             loans: '/api/loans',
             reports: '/api/reports',
+            permissions: '/api/permissions',
             pqrs: '/api/pqrs'
         },
         features: [
@@ -85,6 +98,14 @@ try {
     const userRoutes = require('./routes/userRoutes');
     console.log('✅ userRoutes - OK');
     app.use('/api/users', userRoutes);
+    
+    const permissionRoutes = require('./routes/permissionRoutes');
+    console.log('✅ permissionRoutes - OK');
+    app.use('/api/permissions', permissionRoutes);
+    
+    const systemRoutes = require('./routes/system');
+    console.log('✅ systemRoutes - OK');
+    app.use('/api/system', systemRoutes);
     
     // DEPRECATED: Student routes - Ahora usar /api/users
     // const studentRoutes = require('./routes/studentRoutes');
@@ -136,6 +157,7 @@ app.use((req, res) => {
             '/api/users',
             '/api/loans',
             '/api/reports',
+            '/api/permissions',
             '/api/health'
             // '/api/pqrs' - Coming Soon v1.1
         ]

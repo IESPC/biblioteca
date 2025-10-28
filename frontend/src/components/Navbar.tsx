@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import ChangePasswordModal from './ChangePasswordModal';
@@ -6,26 +7,49 @@ import type { User, Person } from '../api/auth';
 
 interface NavbarProps {
   className?: string;
-  user: User | null;
-  person: Person | null;
-  setUser: React.Dispatch<React.SetStateAction<User | null>>;
-  setPerson: React.Dispatch<React.SetStateAction<Person | null>>;
+  user?: User | null;
+  person?: Person | null;
+  setUser?: Dispatch<SetStateAction<User | null>>;
+  setPerson?: Dispatch<SetStateAction<Person | null>>;
 }
 
 const Navbar: React.FC<NavbarProps> = ({ 
   className = '', 
-  user, 
-  person, 
-  setUser, 
-  setPerson 
+  user: propsUser, 
+  person: propsPerson, 
+  setUser: propsSetUser, 
+  setPerson: propsSetPerson 
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
+  const [localUser, setLocalUser] = useState<User | null>(null);
+  const [localPerson, setLocalPerson] = useState<Person | null>(null);
   const location = useLocation();
 
+  // Cargar usuario desde localStorage si no viene por props
+  useEffect(() => {
+    if (!propsUser) {
+      const savedUser = localStorage.getItem('user');
+      const savedPerson = localStorage.getItem('person');
+      if (savedUser) setLocalUser(JSON.parse(savedUser));
+      if (savedPerson) setLocalPerson(JSON.parse(savedPerson));
+    }
+  }, [propsUser]);
+
+  // Determinar qué user y person usar
+  const user = propsUser || localUser;
+  const person = propsPerson || localPerson;
+  
+  // Determinar qué setters usar - asegurar que nunca sean undefined
+  const effectiveSetUser = propsSetUser ?? setLocalUser;
+  const effectiveSetPerson = propsSetPerson ?? setLocalPerson;
+  
   // Hook de autenticación
-  const { logout } = useAuth({ setUser, setPerson });
+  const { logout } = useAuth({ 
+    setUser: effectiveSetUser, 
+    setPerson: effectiveSetPerson 
+  });
 
   // Cerrar menús al hacer clic fuera
   useEffect(() => {
@@ -51,11 +75,11 @@ const Navbar: React.FC<NavbarProps> = ({
       case 'superadmin':
         return [
           { path: '/dashboard/superadmin', label: 'Dashboard', icon: '📊', exact: true },
-          { path: '/superadmin/usuarios', label: 'Usuarios', icon: '👥' },
+          { path: '/superadmin/usuarios', label: 'Usuarios & Roles', icon: '👥' },
           { path: '/superadmin/personas', label: 'Personas', icon: '👤' },
           { path: '/adminbooks', label: 'Libros', icon: '📚' },
-          { path: '/superadmin/prestamos', label: 'Préstamos', icon: '📖' },
-          { path: '/superadmin/asistencia', label: 'Asistencia', icon: '📝' },
+          { path: '/loans', label: 'Préstamos', icon: '📖' },
+          { path: '/attendance', label: 'Asistencia', icon: '📝' },
           { path: '/superadmin/espacios', label: 'Espacios', icon: '🏢' },
           { path: '/superadmin/reportes', label: 'Reportes', icon: '📈' },
           { path: '/superadmin/config', label: 'Sistema', icon: '⚙️' }
@@ -67,8 +91,8 @@ const Navbar: React.FC<NavbarProps> = ({
           { path: '/admin/usuarios', label: 'Usuarios', icon: '👥' },
           { path: '/admin/personas', label: 'Personas', icon: '👤' },
           { path: '/adminbooks', label: 'Libros', icon: '📚' },
-          { path: '/admin/prestamos', label: 'Préstamos', icon: '📖' },
-          { path: '/admin/asistencia', label: 'Asistencia', icon: '📝' },
+          { path: '/loans', label: 'Préstamos', icon: '📖' },
+          { path: '/attendance', label: 'Asistencia', icon: '📝' },
           { path: '/admin/espacios', label: 'Espacios', icon: '🏢' },
           { path: '/admin/reportes', label: 'Reportes', icon: '📊' }
         ];
@@ -210,7 +234,7 @@ const Navbar: React.FC<NavbarProps> = ({
                   className="flex items-center p-1 rounded-full bg-gray-100 hover:bg-gray-200 transition-colors"
                 >
                   <div className="h-8 w-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-medium text-sm">
-                    {person ? person.nombre1.charAt(0).toUpperCase() : user.username?.charAt(0).toUpperCase() || 'U'}
+                    {(person?.nombre1?.charAt(0) || user.username?.charAt(0) || 'U').toUpperCase()}
                   </div>
                 </button>
 
@@ -225,13 +249,15 @@ const Navbar: React.FC<NavbarProps> = ({
                       >
                         👤 Mi Perfil
                       </Link>
-                      <Link
-                        to="/configuracion"
-                        onClick={() => setIsUserMenuOpen(false)}
-                        className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                      >
-                        ⚙️ Configuración
-                      </Link>
+                      {user.role === 'superadmin' && (
+                        <Link
+                          to="/configuracion"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                        >
+                          ⚙️ Configuración
+                        </Link>
+                      )}
                       <button
                         onClick={() => {
                           setIsChangePasswordModalOpen(true);
@@ -294,7 +320,7 @@ const Navbar: React.FC<NavbarProps> = ({
             <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
               <div className="flex items-center space-x-3">
                 <div className="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-medium">
-                  {person ? person.nombre1.charAt(0).toUpperCase() : user.username?.charAt(0).toUpperCase() || 'U'}
+                  {(person?.nombre1?.[0]?.toUpperCase() || user.username?.[0]?.toUpperCase() || 'U').toUpperCase()}
                 </div>
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-900">
@@ -339,14 +365,16 @@ const Navbar: React.FC<NavbarProps> = ({
                 <span className="text-lg">👤</span>
                 <span>Mi Perfil</span>
               </Link>
-              <Link
-                to="/configuracion"
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center space-x-3 px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-              >
-                <span className="text-lg">⚙️</span>
-                <span>Configuración</span>
-              </Link>
+              {user.role === 'superadmin' && (
+                <Link
+                  to="/configuracion"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center space-x-3 px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
+                >
+                  <span className="text-lg">⚙️</span>
+                  <span>Configuración</span>
+                </Link>
+              )}
               <button
                 onClick={() => {
                   setIsChangePasswordModalOpen(true);

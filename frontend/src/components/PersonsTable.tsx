@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import EditPersonModal from './EditPersonModal';
 import ViewPersonModal from './ViewPersonModal';
+import ChangePersonStatusModal from './ChangePersonStatusModal';
 import type { Person } from '../types';
 
 interface PersonsTableProps {
@@ -8,18 +9,23 @@ interface PersonsTableProps {
   loading: boolean;
   searchTerm: string;
   filterType: string;
+  onPersonUpdated?: () => void;
 }
 
 const PersonsTable: React.FC<PersonsTableProps> = ({
   persons,
   loading,
   searchTerm,
-  filterType
+  filterType,
+  onPersonUpdated
 }) => {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
+  const [isChangeStatusOpen, setIsChangeStatusOpen] = useState(false);
+  const [personToChangeStatus, setPersonToChangeStatus] = useState<Person | null>(null);
   const [localPersons, setLocalPersons] = useState<Person[]>(persons);
+  
   // Filtrar personas (movemos la lógica aquí)
   const filteredPersons = (localPersons.length ? localPersons : persons).filter(person => {
     // Filtrar por término de búsqueda
@@ -266,36 +272,42 @@ const PersonsTable: React.FC<PersonsTableProps> = ({
                   </div>
                 </td>
                 <td className="px-6 py-4 align-top text-sm font-medium text-left">
-                  <div className="flex space-x-2">
+                  <div className="flex flex-col space-y-1">
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={() => {
+                          setSelectedPerson(person);
+                          setIsEditOpen(true);
+                        }}
+                        className="text-blue-500 hover:text-blue-700 text-sm px-2 py-1 rounded hover:bg-blue-50"
+                        title="Editar persona"
+                      >
+                        ✏️ Editar
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedPerson(person);
+                          setIsViewOpen(true);
+                        }}
+                        className="text-green-500 hover:text-green-700 text-sm px-2 py-1 rounded hover:bg-green-50"
+                        title="Ver detalles"
+                      >
+                        👁️
+                      </button>
+                    </div>
                     <button
                       onClick={() => {
-                        setSelectedPerson(person);
-                        setIsEditOpen(true);
+                        setPersonToChangeStatus(person);
+                        setIsChangeStatusOpen(true);
                       }}
-                      className="text-blue-500 hover:text-blue-700 text-sm"
-                      title="Editar persona"
+                      className={`text-xs px-2 py-1 rounded font-medium ${
+                        person.estado === 'Activo' ? 'bg-green-100 text-green-800 hover:bg-green-200' :
+                        person.estado === 'Suspendido' ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200' :
+                        'bg-red-100 text-red-800 hover:bg-red-200'
+                      }`}
+                      title={`Estado actual: ${person.estado}. Click para cambiar`}
                     >
-                      ✏️
-                    </button>
-                    <button
-                      onClick={() => {
-                        setSelectedPerson(person);
-                        setIsViewOpen(true);
-                      }}
-                      className="text-green-500 hover:text-green-700 text-sm"
-                      title="Ver detalles"
-                    >
-                      👁️
-                    </button>
-                    <button
-                      onClick={() => {
-                        // TODO: Implementar función de crear usuario
-                        console.log('Crear usuario para:', person._id);
-                      }}
-                      className="text-purple-500 hover:text-purple-700 text-sm"
-                      title="Crear usuario"
-                    >
-                      👤
+                      🔄 Estado
                     </button>
                   </div>
                 </td>
@@ -319,6 +331,22 @@ const PersonsTable: React.FC<PersonsTableProps> = ({
           onClose={() => {
             setIsViewOpen(false);
             setSelectedPerson(null);
+          }}
+        />
+
+        {/* Modal de Cambio de Estado */}
+        <ChangePersonStatusModal
+          isOpen={isChangeStatusOpen}
+          person={personToChangeStatus}
+          onClose={() => {
+            setIsChangeStatusOpen(false);
+            setPersonToChangeStatus(null);
+          }}
+          onSuccess={() => {
+            // Recargar la lista de personas
+            if (onPersonUpdated) {
+              onPersonUpdated();
+            }
           }}
         />
         

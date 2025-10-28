@@ -12,7 +12,10 @@
     "test-login": "node scripts/test-login.js",
     "show-users": "node scripts/show-users.js",
     "reset-password": "node scripts/reset-superadmin-password.js",
-    "setup": "npm run setup-admin"
+    "setup": "npm run setup-admin",
+    "fix-book-indexes": "node scripts/removeBookTitleUniqueIndex.js",
+    "fix-isbn-index": "node scripts/removeISBNUniqueIndex.js",
+    "purge-books": "node scripts/purgeBooks.js"
   },
   "keywords": [
     "api",

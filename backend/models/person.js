@@ -258,6 +258,8 @@ PersonSchema.methods.getDetailedInfo = async function() {
 
     return {
         ...this.getBasicInfo(),
+        name: this.getNombreCompleto(), // Campo name para compatibilidad con frontend
+        idNumber: this.doc, // Campo idNumber para compatibilidad
         apellido1: this.apellido1,
         apellido2: this.apellido2,
         nombre1: this.nombre1,
@@ -282,6 +284,7 @@ PersonSchema.methods.getDetailedInfo = async function() {
         updatedAt: this.updatedAt,
         // Información del usuario asociado
         hasUser: !!userInfo,
+        userId: userInfo ? userInfo._id.toString() : null,
         userInfo: userInfo ? {
             nombreUsuario: userInfo.username,
             rol: userInfo.isMasterSuperAdmin ? 'MasterSuperAdmin' : 

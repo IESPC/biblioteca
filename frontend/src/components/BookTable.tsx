@@ -34,25 +34,24 @@ const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete 
 
   return (
     <div className="bg-white shadow-lg rounded-lg overflow-hidden">
-      <div className="overflow-x-auto">
+      {/* Wrapper con scroll horizontal visible */}
+      <div className="overflow-x-auto" style={{ maxHeight: '70vh' }}>
         <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+          <thead className="bg-gray-50 sticky top-0 z-10">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">Portada</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Título</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Autor</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-32">ISBN</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Área</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Disponibilidad</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ubicación</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-24">Acciones</th>
+              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase w-12 sticky left-0 bg-gray-50">📷</th>
+              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase sticky left-12 bg-gray-50 min-w-[200px]">Libro</th>
+              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase min-w-[100px]">ISBN</th>
+              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase w-20">Grado</th>
+              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase w-24">Copias</th>
+              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase w-20">Estado</th>
+              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase w-24 sticky right-0 bg-gray-50">⚙️</th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {books.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-gray-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
                   <div className="flex flex-col items-center">
                     <svg className="w-12 h-12 text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
@@ -65,7 +64,8 @@ const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete 
             ) : (
               books.map((book) => (
                 <tr key={book._id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3">
+                  {/* Portada - sticky left */}
+                  <td className="px-2 py-2 sticky left-0 bg-white hover:bg-gray-50">
                     <div className="w-12 h-16 bg-gray-100 rounded flex items-center justify-center overflow-hidden">
                       {book.coverImage ? (
                         <img 
@@ -100,60 +100,61 @@ const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete 
                       </svg>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="max-w-xs">
-                      <p className="text-sm font-medium text-gray-900 truncate" title={book.title}>{book.title}</p>
-                      {book.publishedYear && (
-                        <p className="text-xs text-gray-500">Año: {book.publishedYear}</p>
-                      )}
+                  
+                  {/* Info del libro - sticky left, compacta */}
+                  <td className="px-2 py-2 sticky left-12 bg-white hover:bg-gray-50">
+                    <div className="min-w-[200px] max-w-[300px]">
+                      <p className="text-sm font-semibold text-gray-900 truncate" title={book.title}>{book.title}</p>
+                      <p className="text-xs text-gray-600 truncate" title={book.author}>✍️ {book.author}</p>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {book.publisher && (
+                          <span className="text-xs text-gray-500">📚 {book.publisher}</span>
+                        )}
+                        {book.publishedYear && (
+                          <span className="text-xs text-gray-500">📅 {book.publishedYear}</span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {book.location && (
+                          <span className="text-xs text-gray-500">📍 {book.location}</span>
+                        )}
+                        {book.genre && Array.isArray(book.genre) && book.genre.length > 0 && (
+                          <span className="text-xs bg-blue-50 text-blue-700 px-1 rounded">{book.genre[0]}</span>
+                        )}
+                      </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="max-w-xs">
-                      <p className="text-sm text-gray-900 truncate" title={book.author}>{book.author}</p>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
+                  
+                  {/* ISBN */}
+                  <td className="px-2 py-2">
                     <p className="text-xs text-gray-900 font-mono whitespace-nowrap">{book.isbn}</p>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-1 max-w-xs">
-                      {book.genre && Array.isArray(book.genre) && book.genre.length > 0 ? (
-                        book.genre.slice(0, 2).map((g, index) => (
-                          <span 
-                            key={index}
-                            className="inline-block px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded"
-                          >
-                            {g}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-gray-400 italic">Sin área</span>
-                      )}
-                      {book.genre && book.genre.length > 2 && (
-                        <span className="text-xs text-gray-400">+{book.genre.length - 2}</span>
-                      )}
-                    </div>
+                  
+                  {/* Grado */}
+                  <td className="px-2 py-2 text-center">
+                    <span className="text-sm font-medium text-gray-900">{book.grado || '-'}</span>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="text-center">
-                      {book.availability ? (
-                        <div>
-                          <div className={`text-sm font-medium ${
-                            book.availability.isAvailable ? 'text-green-700' : 'text-red-700'
-                          }`}>
-                            {book.availability.availableCopies}/{book.availability.totalCopies}
-                          </div>
-                          <div className="text-xs text-gray-500">
-                            {book.availability.isAvailable ? 'Disponible' : 'No disponible'}
-                          </div>
+                  
+                  {/* Copias/Disponibilidad */}
+                  <td className="px-2 py-2 text-center">
+                    {book.availability ? (
+                      <div>
+                        <div className={`text-base font-bold ${
+                          book.availability.isAvailable ? 'text-green-600' : 'text-red-600'
+                        }`}>
+                          {book.availability.availableCopies}/{book.availability.totalCopies}
                         </div>
-                      ) : (
-                        <span className="text-xs text-gray-400">Sin datos</span>
-                      )}
-                    </div>
+                        <div className="text-xs text-gray-500">
+                          {book.availability.isAvailable ? '✅ Disp' : '❌ No disp'}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-gray-400">-</span>
+                    )}
                   </td>
-                  <td className="px-4 py-3">
+                  
+                  {/* Estado */}
+                  <td className="px-2 py-2 text-center">
                     <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                       book.estadoLibro === 'Bueno' ? 'bg-blue-100 text-blue-800' :
                       book.estadoLibro === 'Regular' ? 'bg-yellow-100 text-yellow-800' :
@@ -163,15 +164,9 @@ const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete 
                       {book.estadoLibro || 'Bueno'}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="max-w-xs">
-                      <p className="text-sm text-gray-900 truncate" title={book.location}>{book.location || 'No especificada'}</p>
-                      {book.grado && (
-                        <p className="text-xs text-gray-500">Grado: {book.grado}</p>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
+                  
+                  {/* Acciones - sticky right */}
+                  <td className="px-2 py-2 sticky right-0 bg-white hover:bg-gray-50">
                     <div className="flex items-center space-x-2">
                       <button
                         onClick={() => onEdit(book._id)}

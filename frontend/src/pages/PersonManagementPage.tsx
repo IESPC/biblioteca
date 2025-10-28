@@ -311,60 +311,11 @@ const PersonManagementPage: React.FC = () => {
             persons={currentPersons}
             loading={loading}
             searchTerm=""
-            filterType="all"
+            filterType={filterType}
+            onPersonUpdated={loadPersons}
           />
 
-          {/* Controles de paginación */}
-          {totalPages > 1 && (
-            <div className="bg-white rounded-lg shadow p-4 mt-6">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-600">
-                  Página {currentPage} de {totalPages}
-                </div>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-2 border border-gray-300 rounded bg-white text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-                  >
-                    ← Anterior
-                  </button>
-                  
-                  {/* Números de página */}
-                  <div className="flex space-x-1">
-                    {[...Array(Math.min(5, totalPages))].map((_, i) => {
-                      const pageNum = Math.max(1, Math.min(totalPages - 4, currentPage - 2)) + i;
-                      if (pageNum > totalPages) return null;
-                      
-                      return (
-                        <button
-                          key={pageNum}
-                          onClick={() => setCurrentPage(pageNum)}
-                          className={`px-3 py-2 text-sm border rounded ${
-                            currentPage === pageNum
-                              ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  
-                  <button
-                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-2 border border-gray-300 rounded bg-white text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-                  >
-                    Siguiente →
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Modal de crear persona */}
+          {/* Modales */}
           <CreatePersonModal
             isOpen={isCreateModalOpen}
             onClose={() => setIsCreateModalOpen(false)}
@@ -374,10 +325,6 @@ const PersonManagementPage: React.FC = () => {
           <BulkUploadModal
             isOpen={isBulkOpen}
             onClose={() => setIsBulkOpen(false)}
-            onUploaded={() => {
-              setIsBulkOpen(false);
-              loadPersons();
-            }}
           />
         </div>
       </div>

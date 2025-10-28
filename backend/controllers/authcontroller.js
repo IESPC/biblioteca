@@ -167,14 +167,25 @@ const loginUser = async (req, res) => {
         // Verificar contraseña
         if (await user.matchPassword(password)) {
             console.log('✅ LOGIN - Password correct, updating last login...');
-            // Actualizar último login
-            await user.updateLastLogin();
+            
+            // Verificar si es primer login
+            const isFirstLogin = user.firstLogin === true;
+            const mustChange = user.mustChangePassword === true;
+            
+            // Actualizar último login y marcar firstLogin como false
+            user.lastLogin = new Date();
+            if (isFirstLogin) {
+                user.firstLogin = false;
+            }
+            await user.save();
 
             console.log('✅ LOGIN - Success, generating response...');
             res.json({
                 success: true,
                 message: 'Login exitoso',
                 token: generateToken(user._id),
+                mustChangePassword: mustChange && user.role !== 'superadmin' && user.role !== 'admin', // No forzar cambio a admins
+                isFirstLogin: isFirstLogin,
                 user: {
                     id: user._id,
                     name: user.personRef.getNombreCompleto(),
@@ -183,7 +194,8 @@ const loginUser = async (req, res) => {
                     tipoPersona: user.tipoPersona,
                     username: user.username,
                     personInfo: user.personRef.getBasicInfo()
-                }
+                },
+                person: user.personRef.getDetailedInfo()
             });
         } else {
             console.log('❌ LOGIN - Incorrect password');
@@ -258,8 +270,9 @@ const resetPassword = async (req, res) => {
             });
         }
 
-        // Generar nueva contraseña
+        // Generar nueva contraseña y forzar cambio en próximo login
         const newPassword = targetUser.resetPassword();
+        targetUser.mustChangePassword = true; // Forzar cambio de contraseña
         await targetUser.save();
 
         // Crear registro de auditoría
@@ -335,8 +348,9 @@ const changeOwnPassword = async (req, res) => {
             });
         }
 
-        // Cambiar contraseña
+        // Cambiar contraseña y marcar que ya no necesita cambiarla
         user.password = newPassword;
+        user.mustChangePassword = false;
         await user.save();
 
         // Crear registro de auditoría
@@ -1298,6 +1312,84 @@ const createUserWithPerson = async (req, res) => {
     }
 };
 
+// @desc    Crear usuario rápidamente desde persona existente
+// @route   POST /api/auth/create-user-from-person/:personId
+// @access  Private (Admin/SuperAdmin)
+const createUserFromPerson = async (req, res) => {
+    try {
+        const { personId } = req.params;
+        
+        // Verificar que la persona existe
+        const person = await Person.findById(personId);
+        if (!person) {
+            return res.status(404).json({
+                success: false,
+                message: 'Persona no encontrada'
+            });
+        }
+        
+        // Verificar si ya tiene usuario
+        const existingUser = await User.findOne({ personRef: personId });
+        if (existingUser) {
+            return res.status(400).json({
+                success: false,
+                message: 'Esta persona ya tiene un usuario asociado'
+            });
+        }
+        
+        // Generar username automático
+        const baseUsername = person.generateUsernameBase();
+        let username = baseUsername;
+        let counter = 1;
+        
+        while (await User.findOne({ username })) {
+            username = `${baseUsername}${counter}`;
+            counter++;
+        }
+        
+        // Contraseña temporal por defecto
+        const tempPassword = 'Cambiar123';
+        
+        // Crear usuario
+        const user = await User.create({
+            username,
+            password: tempPassword,
+            role: 'user',
+            personRef: personId,
+            tipoPersona: person.tipoPersona,
+            estado: 'Activo',
+            requirePasswordChange: true,
+            isActive: true
+        });
+        
+        // Actualizar persona
+        person.tieneCuenta = true;
+        await person.save();
+        
+        res.status(201).json({
+            success: true,
+            message: 'Usuario creado exitosamente',
+            data: {
+                user: {
+                    _id: user._id,
+                    username: user.username,
+                    role: user.role
+                },
+                person: person.getBasicInfo(),
+                tempPassword
+            }
+        });
+        
+    } catch (error) {
+        console.error('Error en createUserFromPerson:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al crear usuario',
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     registerUser, 
     loginUser, 
@@ -1310,5 +1402,6 @@ module.exports = {
     createAdminWithPerson,
     createUser,
     createUserWithPerson,
+    createUserFromPerson,
     getMe
 };

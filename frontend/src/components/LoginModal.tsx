@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { authAPI } from '../api/auth';
+import ForceChangePasswordModal from './ForceChangePasswordModal';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface LoginModalProps {
 
 const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     username: '',
     password: ''
@@ -17,6 +19,8 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [showForceChangePassword, setShowForceChangePassword] = useState(false);
+  const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -47,10 +51,24 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess
         console.log('✅ LoginModal - Login exitoso:', response.user);
         
         // Guardar datos en localStorage
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('user', JSON.stringify(response.user));
+        if (response.token) {
+          localStorage.setItem('token', response.token);
+        }
+        if (response.user) {
+          localStorage.setItem('user', JSON.stringify(response.user));
+        }
         if (response.person) {
           localStorage.setItem('person', JSON.stringify(response.person));
+        }
+
+        // Verificar si necesita cambiar contraseña
+        if (response.mustChangePassword && response.user) {
+          console.log('⚠️ LoginModal - Usuario debe cambiar contraseña');
+          const dashboardPath = `/dashboard/${response.user.role}`;
+          setPendingRedirect(dashboardPath);
+          setShowForceChangePassword(true);
+          // No cerrar el modal principal aún; manténlo montado para renderizar el ForceChangePasswordModal
+          return;
         }
 
         // Callback de éxito
@@ -61,9 +79,17 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess
         // Cerrar modal
         onClose();
 
-        // Redirigir según el rol
-        const dashboardPath = `/dashboard/${response.user.role}`;
-        window.location.href = dashboardPath;
+        // Redirigir según el rol usando navigate
+        if (response.user) {
+          const role = response.user.role;
+          if (role === 'superadmin') {
+            navigate('/dashboard/superadmin', { replace: true });
+          } else if (role === 'admin') {
+            navigate('/dashboard/admin', { replace: true });
+          } else {
+            navigate('/', { replace: true });
+          }
+        }
         
       } else {
         setError(response.message || 'Error en el login');
@@ -84,8 +110,8 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess
     }));
   };
 
-  // No renderizar si no está abierto
-  if (!isOpen) return null;
+  // No renderizar si no está abierto y no se requiere cambio de contraseña
+  if (!isOpen && !showForceChangePassword) return null;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
@@ -234,6 +260,23 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess
           </div>
         </div>
       </div>
+
+      {/* Modal de Cambio Obligatorio de Contraseña */}
+      {showForceChangePassword && (
+        <ForceChangePasswordModal
+          isOpen={showForceChangePassword}
+          username={formData.username}
+          onSuccess={() => {
+            console.log('✅ Contraseña cambiada exitosamente, redirigiendo...');
+            setShowForceChangePassword(false);
+            // Redirigir al dashboard
+            if (pendingRedirect) {
+              // Redirigir con navigate para no recargar
+              navigate(pendingRedirect, { replace: true });
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

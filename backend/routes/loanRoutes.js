@@ -7,7 +7,9 @@ const {
     getLoansByUser,
     getOverdueLoans,
     getLoanHistory,
-    createBookCopies
+    createBookCopies,
+    approveLoan,
+    rejectLoan
 } = require('../controllers/loanController');
 
 // Middleware de autenticación
@@ -42,6 +44,16 @@ router.get('/', protect, roleRequired(['admin', 'superadmin']), getLoanHistory);
 // @body    { bookId, userId, copyNumber, dueDate?, loanedBy?, loanType? }
 // @access  Private
 router.post('/', protect, createLoan);
+
+// @desc    Aprobar una solicitud de préstamo
+// @route   PUT /api/loans/:id/approve
+// @access  Private (Admin/SuperAdmin)
+router.put('/:id/approve', protect, roleRequired(['admin', 'superadmin']), approveLoan);
+
+// @desc    Rechazar una solicitud de préstamo
+// @route   PUT /api/loans/:id/reject
+// @access  Private (Admin/SuperAdmin)
+router.put('/:id/reject', protect, roleRequired(['admin', 'superadmin']), rejectLoan);
 
 // @desc    Devolver un libro
 // @route   PUT /api/loans/:id/return

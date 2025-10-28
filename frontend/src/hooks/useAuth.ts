@@ -1,10 +1,11 @@
 import { useNavigate } from 'react-router-dom';
+import type { Dispatch, SetStateAction } from 'react';
 import { authAPI } from '../api/auth';
 import type { User, Person } from '../api/auth';
 
 interface UseAuthProps {
-  setUser: React.Dispatch<React.SetStateAction<User | null>>;
-  setPerson: React.Dispatch<React.SetStateAction<Person | null>>;
+  setUser: Dispatch<SetStateAction<User | null>>;
+  setPerson: Dispatch<SetStateAction<Person | null>>;
 }
 
 export const useAuth = ({ setUser, setPerson }: UseAuthProps) => {
@@ -41,10 +42,10 @@ export const useAuth = ({ setUser, setPerson }: UseAuthProps) => {
             navigate('/dashboard/admin', { replace: true });
             break;
           case 'user':
-            navigate('/dashboard/user', { replace: true });
+            navigate('/', { replace: true });
             break;
           default:
-            navigate('/dashboard/user', { replace: true });
+            navigate('/', { replace: true });
             break;
         }
       }

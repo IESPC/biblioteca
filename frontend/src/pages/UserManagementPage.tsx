@@ -4,6 +4,7 @@ import type { User, Person } from '../api/auth';
 import type { UserUpdateData } from '../types';
 import EditUserModal from '../components/EditUserModal';
 import { getUsers, updateUser } from '../api/users';
+import CreateUsersByGradeDashboardModal from '../components/CreateUsersByGradeDashboardModal';
 
 interface UserManagementProps {
   currentUserRole: 'superadmin' | 'admin' | 'user';
@@ -14,6 +15,8 @@ interface UserWithDetails extends User {
   createdBy?: string;
   updatedBy?: string;
   person?: Person;
+  tipoPersona?: string;
+  grupo?: string;
 }
 
 const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) => {
@@ -37,6 +40,13 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserWithDetails | null>(null);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
+
+  // Estado para creación por grado (solo SuperAdmin)
+  const [showCreateByGradeModal, setShowCreateByGradeModal] = useState(false);
+
+  // Estados de paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 30;
 
   // Obtener el ID del usuario actual
   useEffect(() => {
@@ -96,6 +106,21 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
       const filteredUsers = apiResponse.data.filter((user: UserWithDetails) => 
         manageableRoles.includes(user.role)
       );
+
+      // Debug: Ver estructura de datos
+      console.log('🔍 [UserManagement] Usuarios recibidos:', filteredUsers.length);
+      console.log('🔍 [UserManagement] Primer usuario:', filteredUsers[0]);
+      if (filteredUsers[0]?.person) {
+        console.log('🔍 [UserManagement] Person data:', filteredUsers[0].person);
+        console.log('🔍 [UserManagement] Person.nombre1:', filteredUsers[0].person.nombre1);
+        console.log('🔍 [UserManagement] Person.apellido1:', filteredUsers[0].person.apellido1);
+        console.log('🔍 [UserManagement] Person.doc:', filteredUsers[0].person.doc);
+        console.log('🔍 [UserManagement] Person.grupo:', filteredUsers[0].person.grupo);
+        console.log('🔍 [UserManagement] Person.tipoPersona:', filteredUsers[0].person.tipoPersona);
+        console.log('🔍 [UserManagement] Todas las keys de person:', Object.keys(filteredUsers[0].person));
+      } else {
+        console.log('❌ [UserManagement] Person es NULL o undefined');
+      }
 
       setUsers(filteredUsers);
     } catch (err) {
@@ -213,11 +238,25 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
   // Filtrar usuarios según la búsqueda y filtros
   const filteredUsers = users.filter(user => {
     const userId = getUserId(user);
+    const personName = user.person ? 
+      `${user.person.nombre1 || ''} ${user.person.apellido1 || ''}`.trim() : '';
     const matchesSearch = user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         userId.toLowerCase().includes(searchTerm.toLowerCase());
+                         userId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         personName.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesRole = roleFilter === 'all' || user.role === roleFilter;
     return matchesSearch && matchesRole;
   });
+
+  // Calcular paginación
+  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedUsers = filteredUsers.slice(startIndex, endIndex);
+
+  // Reset a página 1 cuando cambie el filtro o búsqueda
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, roleFilter]);
 
   // Función para cambiar el estado de un usuario
   const toggleUserStatus = async (userId: string, currentStatus: boolean) => {
@@ -314,16 +353,28 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
             </div>
             
             {canCreateUsers && (
-              <button
-                onClick={() => {
-                  // TODO: Implementar modal de creación
-                  alert('Función de crear usuario en desarrollo');
-                }}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md flex items-center space-x-2 transition-colors"
-              >
-                <span>➕</span>
-                <span>Crear Usuario</span>
-              </button>
+              <div className="flex space-x-3">
+                <button
+                  onClick={() => {
+                    // TODO: Implementar modal de creación
+                    alert('Función de crear usuario en desarrollo');
+                  }}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md flex items-center space-x-2 transition-colors"
+                >
+                  <span>➕</span>
+                  <span>Crear Usuario</span>
+                </button>
+
+                {currentUserRole === 'superadmin' && (
+                  <button
+                    onClick={() => setShowCreateByGradeModal(true)}
+                    className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md flex items-center space-x-2 transition-colors"
+                  >
+                    <span>🎓</span>
+                    <span>Crear por Grado</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -397,7 +448,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
               </label>
               <input
                 type="text"
-                placeholder="Buscar por nombre de usuario o ID..."
+                placeholder="Buscar por nombre, usuario o documento..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -443,16 +494,16 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                     Usuario
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Grupo
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Tipo
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Rol
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Estado
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Última Conexión
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Creado
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Acciones
@@ -460,26 +511,45 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredUsers.map((user, index) => {
+                {paginatedUsers.map((user, index) => {
                   const userId = getUserId(user);
                   return (
                   <tr key={`user-${userId}-${index}`} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-medium">
-                          {user.username.charAt(0).toUpperCase()}
+                          {user.person ? 
+                            (user.person.nombre1 || user.username).charAt(0).toUpperCase() :
+                            user.username.charAt(0).toUpperCase()
+                          }
                         </div>
                         <div className="ml-4">
                           <div className="text-sm font-medium text-gray-900 flex items-center gap-2">
-                            {user.username}
+                            {user.person ? 
+                              `${user.person.nombre1 || ''} ${user.person.apellido1 || ''}`.trim() || user.username :
+                              user.username
+                            }
                             {isCurrentUser(userId) && (
                               <span key={`current-user-badge-${userId}-${index}`} className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                                 Este eres tú
                               </span>
                             )}
                           </div>
+                          <div className="text-xs text-gray-500">
+                            {user.person?.doc || userId}
+                          </div>
                         </div>
                       </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="text-sm text-gray-900">
+                        {user.person?.grupo || '-'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-gray-100 text-gray-800">
+                        {user.person?.tipoPersona || user.tipoPersona || 'N/A'}
+                      </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
@@ -580,6 +650,96 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
               </div>
             )}
           </div>
+
+          {/* Paginación */}
+          {filteredUsers.length > 0 && totalPages > 1 && (
+            <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
+              <div className="flex-1 flex justify-between sm:hidden">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Anterior
+                </button>
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Siguiente
+                </button>
+              </div>
+              <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm text-gray-700">
+                    Mostrando{' '}
+                    <span className="font-medium">{startIndex + 1}</span>
+                    {' '}a{' '}
+                    <span className="font-medium">{Math.min(endIndex, filteredUsers.length)}</span>
+                    {' '}de{' '}
+                    <span className="font-medium">{filteredUsers.length}</span>
+                    {' '}usuarios
+                  </p>
+                </div>
+                <div>
+                  <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+                    <button
+                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span className="sr-only">Anterior</span>
+                      <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+                      </svg>
+                    </button>
+                    
+                    {/* Números de página */}
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(pageNum => {
+                      // Mostrar solo algunas páginas alrededor de la actual
+                      if (
+                        pageNum === 1 ||
+                        pageNum === totalPages ||
+                        (pageNum >= currentPage - 2 && pageNum <= currentPage + 2)
+                      ) {
+                        return (
+                          <button
+                            key={pageNum}
+                            onClick={() => setCurrentPage(pageNum)}
+                            className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
+                              currentPage === pageNum
+                                ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
+                                : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      } else if (
+                        pageNum === currentPage - 3 ||
+                        pageNum === currentPage + 3
+                      ) {
+                        return <span key={pageNum} className="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">...</span>;
+                      }
+                      return null;
+                    })}
+                    
+                    <button
+                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                      className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span className="sr-only">Siguiente</span>
+                      <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                      </svg>
+                    </button>
+                  </nav>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -592,6 +752,12 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
         onSave={handleSaveUser}
         currentUserRole={currentUserRole}
         currentUserId={currentUserId || ''}
+      />
+
+      {/* Modal de creación por grado */}
+      <CreateUsersByGradeDashboardModal
+        isOpen={showCreateByGradeModal}
+        onClose={() => setShowCreateByGradeModal(false)}
       />
     </div>
   );

@@ -5,29 +5,89 @@ const {
     getUser,
     updateUser,
     getUserAudit,
-    getSystemAudit
+    getSystemAudit,
+    createUsersByGrade
 } = require('../controllers/userController');
 const User = require('../models/user');
 const { protect } = require('../middlewares/authMiddleware');
 
 // Middleware para verificar que el usuario tenga permisos de administración
-const requireAdminRole = (req, res, next) => {
-  if (req.user.role !== 'superadmin' && req.user.role !== 'admin') {
-    return res.status(403).json({ 
-      message: 'Acceso denegado. Se requieren permisos de administrador.' 
+const requireAdminRole = async (req, res, next) => {
+  try {
+    console.log('🔍 [requireAdminRole] Verificando permisos de admin');
+    console.log('🔍 [requireAdminRole] Usuario:', {
+      id: req.user._id,
+      username: req.user.username,
+      role: req.user.role,
+      roleType: typeof req.user.role
+    });
+
+    // Si el usuario tiene el viejo sistema de roles (string), mantener compatibilidad
+    if (typeof req.user.role === 'string') {
+      console.log('✅ [requireAdminRole] Usando sistema antiguo de roles');
+      if (req.user.role !== 'superadmin' && req.user.role !== 'admin') {
+        console.log('❌ [requireAdminRole] Rol no autorizado:', req.user.role);
+        return res.status(403).json({
+          success: false,
+          message: 'Acceso denegado. Se requieren permisos de administrador.'
+        });
+      }
+      console.log('✅ [requireAdminRole] Acceso permitido para rol:', req.user.role);
+      return next();
+    }
+
+    console.log('🔍 [requireAdminRole] Usando nuevo sistema de permisos');
+    // Nuevo sistema: verificar permisos específicos
+    const hasPermission = await req.user.hasResourcePermission('users', 'manage');
+    console.log('🔍 [requireAdminRole] hasResourcePermission result:', hasPermission);
+    
+    if (!hasPermission) {
+      console.log('❌ [requireAdminRole] Sin permisos para gestionar usuarios');
+      return res.status(403).json({
+        success: false,
+        message: 'Acceso denegado. Se requieren permisos de administrador.'
+      });
+    }
+    
+    console.log('✅ [requireAdminRole] Acceso permitido');
+    next();
+  } catch (error) {
+    console.error('❌ [requireAdminRole] Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al verificar permisos',
+      error: error.message
     });
   }
-  next();
 };
 
 // Middleware para verificar que el usuario tenga permisos de superadmin
-const requireSuperAdminRole = (req, res, next) => {
-  if (req.user.role !== 'superadmin') {
-    return res.status(403).json({ 
-      message: 'Acceso denegado. Se requieren permisos de superadministrador.' 
+const requireSuperAdminRole = async (req, res, next) => {
+  try {
+    // Si el usuario tiene el viejo sistema de roles (string), mantener compatibilidad
+    if (typeof req.user.role === 'string') {
+      if (req.user.role !== 'superadmin') {
+        return res.status(403).json({
+          message: 'Acceso denegado. Se requieren permisos de superadministrador.'
+        });
+      }
+      return next();
+    }
+
+    // Nuevo sistema: verificar permisos específicos
+    const hasPermission = await req.user.hasResourcePermission('system', 'manage');
+    if (!hasPermission) {
+      return res.status(403).json({
+        message: 'Acceso denegado. Se requieren permisos de superadministrador.'
+      });
+    }
+    next();
+  } catch (error) {
+    res.status(500).json({
+      message: 'Error al verificar permisos',
+      error: error.message
     });
   }
-  next();
 };
 
 // Todas las rutas requieren autenticación
@@ -57,6 +117,11 @@ router.put('/:id', updateUser);
 // @desc    Obtener historial de auditoría de un usuario
 // @access  Private
 router.get('/:id/audit', getUserAudit);
+
+// @route   POST /api/users/bulk-by-grade
+// @desc    Crear usuarios masivamente por grado
+// @access  Private (SuperAdmin only)
+router.post('/bulk-by-grade', requireSuperAdminRole, createUsersByGrade);
 
 // @route   DELETE /api/users/:id
 // @desc    Soft delete de usuario (mantener funcionalidad existente)

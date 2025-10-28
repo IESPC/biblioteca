@@ -75,6 +75,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
   const [resetingPassword, setResetingPassword] = useState(false);
   // password generation handled via alert; no local state needed
   const [confirmationField, setConfirmationField] = useState<string | null>(null);
+  const [showPermissions, setShowPermissions] = useState(false);
 
   // Permisos de edición por rol
   const getEditableFields = () => {
@@ -142,6 +143,41 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
   };
 
   const editableFields = getEditableFields();
+
+  // Definir permisos por rol
+  const getRolePermissions = (role: 'superadmin' | 'admin' | 'user') => {
+    const permissions = {
+      superadmin: [
+        { category: '👥 Usuarios', permissions: ['Crear', 'Ver', 'Editar', 'Eliminar', 'Gestionar todos'] },
+        { category: '👤 Personas', permissions: ['Crear', 'Ver', 'Editar', 'Eliminar', 'Gestionar'] },
+        { category: '📚 Libros', permissions: ['Crear', 'Ver', 'Editar', 'Eliminar', 'Gestionar inventario'] },
+        { category: '📖 Préstamos', permissions: ['Crear', 'Ver', 'Aprobar', 'Cancelar', 'Gestionar'] },
+        { category: '📝 Asistencia', permissions: ['Registrar', 'Ver', 'Editar', 'Reportes'] },
+        { category: '🏢 Espacios', permissions: ['Ver', 'Aprobar reservas', 'Gestionar'] },
+        { category: '📊 Reportes', permissions: ['Ver todos', 'Exportar', 'Estadísticas completas'] },
+        { category: '🔐 Permisos', permissions: ['Ver', 'Gestionar roles', 'Gestionar permisos'] },
+        { category: '⚙️ Sistema', permissions: ['Configuración', 'Respaldos', 'Auditoría completa'] }
+      ],
+      admin: [
+        { category: '👥 Usuarios', permissions: ['Ver usuarios regulares', 'Editar usuarios', 'Crear cuentas'] },
+        { category: '👤 Personas', permissions: ['Crear', 'Ver', 'Editar', 'Gestionar'] },
+        { category: '📚 Libros', permissions: ['Crear', 'Ver', 'Editar', 'Gestionar inventario'] },
+        { category: '📖 Préstamos', permissions: ['Crear', 'Ver', 'Aprobar', 'Gestionar'] },
+        { category: '📝 Asistencia', permissions: ['Registrar', 'Ver', 'Reportes'] },
+        { category: '🏢 Espacios', permissions: ['Ver', 'Gestionar reservas'] },
+        { category: '📊 Reportes', permissions: ['Ver', 'Exportar', 'Estadísticas'] }
+      ],
+      user: [
+        { category: '📚 Libros', permissions: ['Ver catálogo', 'Buscar'] },
+        { category: '📖 Préstamos', permissions: ['Solicitar', 'Ver mis préstamos'] },
+        { category: '🏢 Espacios', permissions: ['Ver disponibilidad', 'Reservar'] },
+        { category: '👤 Perfil', permissions: ['Ver mi perfil', 'Editar contacto'] }
+      ]
+    };
+    return permissions[role] || [];
+  };
+
+  const rolePermissions = getRolePermissions(formData.role);
 
   // Verificar si el usuario actual puede resetear la contraseña del usuario objetivo
   const canResetPassword = () => {
@@ -485,21 +521,62 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
                 </h3>
               
               {editableFields.role && (
-                <div>
+                <div className="col-span-full">
                   <label className="block text-sm font-normal text-gray-600 mb-1">
-                    Rol
+                    Rol del Usuario
                   </label>
                   <select
                     value={formData.role}
                     onChange={(e) => handleInputChange('role', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
-                    <option value="user">Usuario</option>
-                    <option value="admin">Administrador</option>
+                    <option value="user">👤 Usuario Regular</option>
+                    <option value="admin">👨‍💼 Administrador</option>
                     {currentUserRole === 'superadmin' && (
-                      <option value="superadmin">Super Administrador</option>
+                      <option value="superadmin">🔑 Super Administrador</option>
                     )}
                   </select>
+                  
+                  {/* Botón para ver permisos */}
+                  <button
+                    type="button"
+                    onClick={() => setShowPermissions(!showPermissions)}
+                    className="mt-2 text-sm text-blue-600 hover:text-blue-800 flex items-center space-x-1"
+                  >
+                    <span>{showPermissions ? '▼' : '▶'}</span>
+                    <span>Ver permisos de este rol</span>
+                  </button>
+                  
+                  {/* Listado de permisos */}
+                  {showPermissions && (
+                    <div className="mt-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                      <h4 className="text-sm font-semibold text-blue-900 mb-3">
+                        Permisos del rol: {formData.role === 'superadmin' ? 'Super Administrador' : formData.role === 'admin' ? 'Administrador' : 'Usuario'}
+                      </h4>
+                      <div className="space-y-3">
+                        {rolePermissions.map((section, idx) => (
+                          <div key={idx} className="bg-white p-3 rounded border border-blue-100">
+                            <h5 className="text-xs font-semibold text-gray-700 mb-2">
+                              {section.category}
+                            </h5>
+                            <div className="flex flex-wrap gap-1">
+                              {section.permissions.map((perm, permIdx) => (
+                                <span
+                                  key={permIdx}
+                                  className="inline-flex items-center px-2 py-1 text-xs bg-green-100 text-green-800 rounded"
+                                >
+                                  ✓ {perm}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-xs text-blue-700 mt-3 italic">
+                        💡 Estos permisos se aplicarán automáticamente al asignar el rol
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 

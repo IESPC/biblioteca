@@ -15,15 +15,25 @@ const protect = async (req, res, next) => {
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
             console.log('🔓 JWT decoded:', decoded);
 
-            // Obtener usuario del token y poblar información de la persona
+            // Obtener usuario del token sin poblar automáticamente el rol
             req.user = await User.findById(decoded.id)
-                .populate('personRef')
                 .select('-password');
+            
+            // Poblar personRef
+            if (req.user && req.user.personRef) {
+                await req.user.populate('personRef');
+            }
+            
+            // Solo intentar popular el rol si es un ObjectId (nuevo sistema)
+            if (req.user && req.user.role && typeof req.user.role === 'object') {
+                await req.user.populate('role');
+            }
 
             console.log('👤 User found:', req.user ? {
                 id: req.user._id,
                 username: req.user.username,
                 role: req.user.role,
+                roleType: typeof req.user.role,
                 isActive: req.user.isActive
             } : 'null');
 
@@ -100,22 +110,65 @@ const superAdminOnly = (req, res, next) => {
 
 // Middleware para verificar roles específicos
 const roleRequired = (...roles) => {
-    return (req, res, next) => {
-        // Flatten the roles array in case an array was passed as first argument
-        const flatRoles = roles.flat();
-        
-        console.log('🎭 Role check:', {
-            userRole: req.user?.role,
-            requiredRoles: flatRoles,
-            hasAccess: req.user && flatRoles.includes(req.user.role)
-        });
-        
-        if (req.user && flatRoles.includes(req.user.role)) {
-            next();
-        } else {
-            res.status(403).json({ 
+    return async (req, res, next) => {
+        try {
+            // Flatten the roles array in case an array was passed as first argument
+            const flatRoles = roles.flat();
+
+            // Si el usuario tiene el viejo sistema de roles (string), mantener compatibilidad
+            if (typeof req.user.role === 'string') {
+                console.log('🎭 Role check:', {
+                    userRole: req.user?.role,
+                    requiredRoles: flatRoles,
+                    hasAccess: req.user && flatRoles.includes(req.user.role)
+                });
+
+                if (req.user && flatRoles.includes(req.user.role)) {
+                    return next();
+                } else {
+                    return res.status(403).json({
+                        success: false,
+                        message: `Acceso denegado - Se requiere uno de los siguientes roles: ${flatRoles.join(', ')}`
+                    });
+                }
+            }
+
+            // Nuevo sistema: verificar permisos específicos basados en roles
+            // Para mantener compatibilidad, asignar permisos básicos según el rol requerido
+            let requiredPermission = null;
+
+            if (flatRoles.includes('admin') || flatRoles.includes('superadmin')) {
+                // Para rutas que requieren admin/superadmin, verificar permisos básicos
+                // Especialmente para rutas de estadísticas, permitir acceso básico
+                if (req.path.includes('/stats')) {
+                    const hasBasicPermission = await req.user.hasBasicStatsPermission();
+                    if (hasBasicPermission) {
+                        return next();
+                    }
+                } else {
+                    // Para otras rutas admin, verificar permisos de gestión
+                    requiredPermission = { resource: 'system', action: 'read' };
+                }
+            }
+
+            if (requiredPermission) {
+                const hasPermission = await req.user.hasResourcePermission(requiredPermission.resource, requiredPermission.action);
+                if (hasPermission) {
+                    return next();
+                }
+            }
+
+            // Si no tiene permisos específicos, denegar acceso
+            res.status(403).json({
                 success: false,
-                message: `Acceso denegado - Se requiere uno de los siguientes roles: ${flatRoles.join(', ')}` 
+                message: `Acceso denegado - Se requiere uno de los siguientes roles: ${flatRoles.join(', ')}`
+            });
+        } catch (error) {
+            console.error('Error en roleRequired middleware:', error);
+            res.status(500).json({
+                success: false,
+                message: 'Error interno del servidor',
+                error: error.message
             });
         }
     };

@@ -12,6 +12,7 @@ const {
     createAdditionalSuperAdmin,
     createUser,
     createUserWithPerson,
+    createUserFromPerson,
     getMe
 } = require('../controllers/authController');
 const { protect, adminOnly, superAdminOnly } = require('../middlewares/authMiddleware');
@@ -40,6 +41,7 @@ router.get('/validate', protect, (req, res) => {
 router.post('/register', protect, adminOnly, registerUser);
 router.post('/create-user', protect, adminOnly, createUser);
 router.post('/create-user-with-person', protect, adminOnly, createUserWithPerson);
+router.post('/create-user-from-person/:personId', protect, adminOnly, createUserFromPerson);
 router.post('/create-users-by-grade', protect, adminOnly, registerUsersByGrade);
 router.put('/reset-password/:userId', protect, adminOnly, resetPassword);
 

@@ -4,6 +4,10 @@ import { useLocation } from 'react-router-dom';
 import { personsAPI, attendanceAPI, spacesAPI, authAPI } from '../api/auth';
 import CreateUserModal from '../components/CreateUserModal';
 import CreatePersonModal from '../components/CreatePersonModal';
+import CreateUsersByGradeDashboardModal from '../components/CreateUsersByGradeDashboardModal';
+import BulkUploadModal from '../components/BulkUploadModal';
+import BackupModal from '../components/BackupModal';
+import BulkUploadBooksModal from '../components/BulkUploadBooksModal';
 import type { User, Person } from '../api/auth';
 
 interface DashboardStats {
@@ -39,10 +43,14 @@ const SuperAdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Estados para modales
   const [showCreateAdmin, setShowCreateAdmin] = useState(false);
   const [showCreatePerson, setShowCreatePerson] = useState(false);
+  const [showCreateByGrade, setShowCreateByGrade] = useState(false);
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
+  const [showBackup, setShowBackup] = useState(false);
+  const [showBulkUploadBooks, setShowBulkUploadBooks] = useState(false);
 
   useEffect(() => {
     console.log('👑 SuperAdminDashboard - Path actual:', location.pathname);
@@ -61,11 +69,11 @@ const SuperAdminDashboard: React.FC = () => {
       // Verificar que hay autenticación antes de cargar datos
       const token = localStorage.getItem('token');
       const user = localStorage.getItem('user');
-      
+
       console.log('🔍 Debug auth state:');
       console.log('- Token in localStorage:', token ? 'exists' : 'missing');
       console.log('- User in localStorage:', user ? 'exists' : 'missing');
-      
+
       if (!token) {
         setError('No hay token de autenticación. Por favor, inicia sesión nuevamente.');
         setLoading(false);
@@ -75,7 +83,7 @@ const SuperAdminDashboard: React.FC = () => {
       // Cargar datos del usuario
       const currentUser = authAPI.getCurrentUser();
       const currentPerson = authAPI.getCurrentPerson();
-      
+
       if (!currentUser) {
         setError('No se encontraron datos del usuario. Por favor, inicia sesión nuevamente.');
         setLoading(false);
@@ -87,7 +95,7 @@ const SuperAdminDashboard: React.FC = () => {
 
       // Cargar estadísticas solo si tenemos autenticación válida
       console.log('Cargando estadísticas con token:', token ? 'disponible' : 'no disponible');
-      
+
       const [personsStats, attendanceStats, spacesStats] = await Promise.all([
         personsAPI.getStats(),
         attendanceAPI.getStats(),
@@ -182,10 +190,10 @@ const SuperAdminDashboard: React.FC = () => {
 
       {/* Contenido Principal */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
+
         {/* Estadísticas Rápidas */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          
+
           {/* Total de Personas */}
           <div className="bg-white overflow-hidden shadow rounded-lg">
             <div className="p-5">
@@ -318,7 +326,7 @@ const SuperAdminDashboard: React.FC = () => {
 
         {/* Acciones Rápidas */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-          
+
           {/* Gestión de Usuarios */}
           <div className="bg-white overflow-hidden shadow rounded-lg">
             <div className="px-4 py-5 sm:p-6">
@@ -326,20 +334,30 @@ const SuperAdminDashboard: React.FC = () => {
                 👥 Gestión de Usuarios
               </h3>
               <div className="space-y-3">
-                <button 
+                <button
+                  onClick={() => window.location.href = '/superadmin/usuarios'}
+                  className="w-full text-left bg-indigo-50 hover:bg-indigo-100 p-3 rounded-md transition-colors"
+                >
+                  <div className="font-medium text-indigo-900">Gestionar Usuarios</div>
+                  <div className="text-sm text-indigo-700">Ver, editar y administrar todos los usuarios</div>
+                </button>
+                <button
                   onClick={handleOpenCreateAdmin}
                   className="w-full text-left bg-blue-50 hover:bg-blue-100 p-3 rounded-md transition-colors"
                 >
                   <div className="font-medium text-blue-900">Crear Usuario</div>
                   <div className="text-sm text-blue-700">Crear usuario con cualquier rol</div>
                 </button>
-                <button className="w-full text-left bg-green-50 hover:bg-green-100 p-3 rounded-md transition-colors">
+                <button
+                  onClick={() => {
+                    console.log('🖱️ [DASHBOARD DEBUG] Botón Crear Usuarios por Grado clickeado');
+                    setShowCreateByGrade(true);
+                    console.log('📊 [DASHBOARD DEBUG] Estado showCreateByGrade cambiado a true');
+                  }}
+                  className="w-full text-left bg-green-50 hover:bg-green-100 p-3 rounded-md transition-colors"
+                >
                   <div className="font-medium text-green-900">Crear Usuarios por Grado</div>
                   <div className="text-sm text-green-700">Crear cuentas masivamente por curso</div>
-                </button>
-                <button className="w-full text-left bg-purple-50 hover:bg-purple-100 p-3 rounded-md transition-colors">
-                  <div className="font-medium text-purple-900">Gestionar Permisos</div>
-                  <div className="text-sm text-purple-700">Administrar roles y permisos</div>
                 </button>
               </div>
             </div>
@@ -352,20 +370,51 @@ const SuperAdminDashboard: React.FC = () => {
                 👤 Gestión de Personas
               </h3>
               <div className="space-y-3">
-                <button 
+                <button
+                  onClick={() => window.location.href = '/superadmin/personas'}
+                  className="w-full text-left bg-indigo-50 hover:bg-indigo-100 p-3 rounded-md transition-colors"
+                >
+                  <div className="font-medium text-indigo-900">Gestionar Personas</div>
+                  <div className="text-sm text-indigo-700">Ver, editar y administrar todas las personas</div>
+                </button>
+                <button
                   onClick={() => setShowCreatePerson(true)}
                   className="w-full text-left bg-blue-50 hover:bg-blue-100 p-3 rounded-md transition-colors"
                 >
                   <div className="font-medium text-blue-900">Registrar Persona</div>
                   <div className="text-sm text-blue-700">Agregar nueva persona al sistema</div>
                 </button>
-                <button className="w-full text-left bg-green-50 hover:bg-green-100 p-3 rounded-md transition-colors">
+                <button
+                  onClick={() => setShowBulkUpload(true)}
+                  className="w-full text-left bg-green-50 hover:bg-green-100 p-3 rounded-md transition-colors"
+                >
                   <div className="font-medium text-green-900">Carga Masiva</div>
-                  <div className="text-sm text-green-700">Importar múltiples personas</div>
+                  <div className="text-sm text-green-700">Importar múltiples personas desde CSV/Excel</div>
                 </button>
-                <button className="w-full text-left bg-orange-50 hover:bg-orange-100 p-3 rounded-md transition-colors">
-                  <div className="font-medium text-orange-900">Gestionar Estados</div>
-                  <div className="text-sm text-orange-700">Activar, suspender o vetar personas</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Gestión de Libros */}
+          <div className="bg-white overflow-hidden shadow rounded-lg">
+            <div className="px-4 py-5 sm:p-6">
+              <h3 className="text-lg leading-6 font-medium text-gray-900 mb-4">
+                📚 Gestión de Libros
+              </h3>
+              <div className="space-y-3">
+                <button
+                  onClick={() => window.location.href = '/adminbooks'}
+                  className="w-full text-left bg-indigo-50 hover:bg-indigo-100 p-3 rounded-md transition-colors"
+                >
+                  <div className="font-medium text-indigo-900">Gestionar Libros</div>
+                  <div className="text-sm text-indigo-700">Ver, editar y administrar inventario</div>
+                </button>
+                <button
+                  onClick={() => setShowBulkUploadBooks(true)}
+                  className="w-full text-left bg-green-50 hover:bg-green-100 p-3 rounded-md transition-colors"
+                >
+                  <div className="font-medium text-green-900">📤 Carga Masiva de Libros</div>
+                  <div className="text-sm text-green-700">Importar libros desde Excel/CSV</div>
                 </button>
               </div>
             </div>
@@ -378,16 +427,25 @@ const SuperAdminDashboard: React.FC = () => {
                 ⚙️ Configuración del Sistema
               </h3>
               <div className="space-y-3">
-                <button className="w-full text-left bg-red-50 hover:bg-red-100 p-3 rounded-md transition-colors">
-                  <div className="font-medium text-red-900">Backup de Base de Datos</div>
+                <button 
+                  onClick={() => setShowBackup(true)}
+                  className="w-full text-left bg-red-50 hover:bg-red-100 p-3 rounded-md transition-colors"
+                >
+                  <div className="font-medium text-red-900">💾 Backup de Base de Datos</div>
                   <div className="text-sm text-red-700">Crear respaldo del sistema</div>
                 </button>
-                <button className="w-full text-left bg-yellow-50 hover:bg-yellow-100 p-3 rounded-md transition-colors">
-                  <div className="font-medium text-yellow-900">Logs del Sistema</div>
+                <button 
+                  onClick={() => window.location.href = '/superadmin/logs'}
+                  className="w-full text-left bg-yellow-50 hover:bg-yellow-100 p-3 rounded-md transition-colors"
+                >
+                  <div className="font-medium text-yellow-900">📋 Logs del Sistema</div>
                   <div className="text-sm text-yellow-700">Revisar actividad del sistema</div>
                 </button>
-                <button className="w-full text-left bg-gray-50 hover:bg-gray-100 p-3 rounded-md transition-colors">
-                  <div className="font-medium text-gray-900">Configuración Global</div>
+                <button 
+                  onClick={() => window.location.href = '/superadmin/config'}
+                  className="w-full text-left bg-gray-50 hover:bg-gray-100 p-3 rounded-md transition-colors"
+                >
+                  <div className="font-medium text-gray-900">⚙️ Configuración Global</div>
                   <div className="text-sm text-gray-700">Ajustes generales del sistema</div>
                 </button>
               </div>
@@ -403,7 +461,7 @@ const SuperAdminDashboard: React.FC = () => {
               📊 Resumen del Sistema
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              
+
               {/* Estado del Sistema */}
               <div className="text-center">
                 <div className="text-3xl mb-2">🟢</div>
@@ -431,7 +489,7 @@ const SuperAdminDashboard: React.FC = () => {
 
       </div>
 
-  {/* Modal para crear usuario */}
+      {/* Modal para crear usuario */}
       <CreateUserModal
         isOpen={showCreateAdmin}
         onClose={() => setShowCreateAdmin(false)}
@@ -448,6 +506,33 @@ const SuperAdminDashboard: React.FC = () => {
         isOpen={showCreatePerson}
         onClose={() => setShowCreatePerson(false)}
         onSuccess={handleCreatePersonSuccess}
+      />
+
+      {/* Modal para crear usuarios por grado */}
+      <CreateUsersByGradeDashboardModal
+        isOpen={showCreateByGrade}
+        onClose={() => setShowCreateByGrade(false)}
+      />
+
+      {/* Modal para carga masiva de personas */}
+      <BulkUploadModal
+        isOpen={showBulkUpload}
+        onClose={() => setShowBulkUpload(false)}
+      />
+
+      {/* Modal para backup de base de datos */}
+      <BackupModal
+        isOpen={showBackup}
+        onClose={() => setShowBackup(false)}
+      />
+
+      {/* Modal para carga masiva de libros */}
+      <BulkUploadBooksModal
+        isOpen={showBulkUploadBooks}
+        onClose={() => setShowBulkUploadBooks(false)}
+        onSuccess={() => {
+          alert('✅ Libros cargados exitosamente. Ve a "Gestionar Libros" para verlos.');
+        }}
       />
     </div>
   );

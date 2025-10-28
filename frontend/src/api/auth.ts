@@ -95,6 +95,8 @@ export interface AuthResponse {
   success: boolean;
   message: string;
   token?: string;
+  mustChangePassword?: boolean; // Indica si el usuario debe cambiar su contraseña
+  isFirstLogin?: boolean; // Indica si es el primer login del usuario
   data?: {
     user: User;
     person: Person;

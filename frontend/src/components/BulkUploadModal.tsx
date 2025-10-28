@@ -86,7 +86,7 @@ const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClose, onUp
 
   const handleSubmit = async () => {
     if (!tipoPersona) return alert('Seleccione primero el tipo de persona');
-    if (!file) return alert('Seleccione un archivo CSV');
+    if (!file) return alert('Seleccione un archivo CSV o Excel');
     setLoading(true);
     try {
       const res = await uploadPersonsBulk(file, tipoPersona);
@@ -162,8 +162,8 @@ const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClose, onUp
           </div>
 
           <div>
-            <input disabled={!tipoPersona} type="file" accept=".csv,text/csv,.xls,.xlsx" onChange={e => handleFile(e.target.files?.[0])} />
-            {!tipoPersona && <div className="text-xs text-gray-500 mt-2">Seleccione primero el tipo de persona para habilitar la carga</div>}
+            <input type="file" accept=".csv,text/csv,.xls,.xlsx" onChange={e => handleFile(e.target.files?.[0])} />
+            {!tipoPersona && <div className="text-xs text-gray-500 mt-2">Seleccione el tipo de persona antes de subir el archivo</div>}
             {file && (file.name.endsWith('.xls') || file.name.endsWith('.xlsx')) && (
               <div className="text-xs text-gray-500 mt-2">Preview no disponible para archivos Excel; se procesará en el servidor.</div>
             )}
@@ -193,7 +193,7 @@ const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClose, onUp
 
             <div className="flex justify-end space-x-3">
               <button onClick={handleClose} className="px-4 py-2 bg-gray-200 rounded">Cancelar</button>
-              <button onClick={handleSubmit} disabled={loading || !!jobId} className="px-4 py-2 bg-blue-600 text-white rounded">{loading ? 'Subiendo...' : jobId ? 'Encolado' : 'Subir'}</button>
+              <button onClick={handleSubmit} disabled={loading || !!jobId || !tipoPersona || !file} className="px-4 py-2 bg-blue-600 text-white rounded">{loading ? 'Subiendo...' : jobId ? 'Encolado' : 'Subir'}</button>
             </div>
 
             {jobId && jobStatus && jobStatus !== 'queued' && (

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
+const path = require('path');
 const { processBookCover } = require('../middlewares/imageProcessor');
 const {
     getBooks,
@@ -12,6 +13,10 @@ const {
     getBookAvailability,
     createBulkBooks
 } = require('../controllers/bookController');
+const {
+    bulkUploadBooks,
+    getBooksStats
+} = require('../controllers/bookBulkController');
 
 // Configurar multer para imágenes en memoria
 const upload = multer({
@@ -29,8 +34,34 @@ const upload = multer({
     }
 });
 
-// Middleware de autenticación (comentado por ahora, se puede activar después)
-// const { protect } = require('../middlewares/authMiddleware');
+// Configurar multer para archivos Excel
+const uploadExcel = multer({
+    storage: multer.diskStorage({
+        destination: (req, file, cb) => {
+            cb(null, path.join(__dirname, '../uploads'));
+        },
+        filename: (req, file, cb) => {
+            const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+            cb(null, 'books-' + uniqueSuffix + path.extname(file.originalname));
+        }
+    }),
+    limits: {
+        fileSize: 10 * 1024 * 1024, // 10MB máximo
+    },
+    fileFilter: (req, file, cb) => {
+        const allowedExtensions = ['.xlsx', '.xls', '.csv'];
+        const ext = path.extname(file.originalname).toLowerCase();
+        
+        if (allowedExtensions.includes(ext)) {
+            cb(null, true);
+        } else {
+            cb(new Error('Solo se permiten archivos Excel (.xlsx, .xls) o CSV'), false);
+        }
+    }
+});
+
+// Middleware de autenticación
+const { protect, roleRequired } = require('../middlewares/authMiddleware');
 
 // @desc    Búsqueda avanzada de libros
 // @route   GET /api/books/search
@@ -76,5 +107,16 @@ router.put('/:id', upload.single('coverImage'), processBookCover, updateBook);
 // @route   DELETE /api/books/:id
 // @access  Private
 router.delete('/:id', deleteBook);
+
+// @desc    Carga masiva de libros desde Excel
+// @route   POST /api/books/upload-excel
+// @body    file (Excel o CSV)
+// @access  Private
+router.post('/upload-excel', protect, roleRequired(['admin','superadmin']), uploadExcel.single('file'), bulkUploadBooks);
+
+// @desc    Obtener estadísticas de libros
+// @route   GET /api/books/stats/summary
+// @access  Private
+router.get('/stats/summary', protect, roleRequired(['admin','superadmin']), getBooksStats);
 
 module.exports = router;

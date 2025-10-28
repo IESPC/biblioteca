@@ -10,13 +10,13 @@ const LoanSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
         required: function() {
-            // Solo requerir userId si el status no es 'disponible'
-            return this.status !== 'disponible';
+            // Requerir userId solo cuando el préstamo está activo (no disponible ni pendiente)
+            return !['disponible', 'pendiente', 'rechazado'].includes(this.status);
         },
         validate: {
             validator: function(v) {
-                // Si el status es 'disponible', userId puede ser null
-                return this.status === 'disponible' || v != null;
+                // Si el status es 'disponible' o 'pendiente' o 'rechazado', userId puede ser null
+                return ['disponible', 'pendiente', 'rechazado'].includes(this.status) || v != null;
             },
             message: 'userId es requerido para préstamos activos'
         }
@@ -24,8 +24,8 @@ const LoanSchema = new mongoose.Schema({
     tipoPersona: {
         type: String,
         required: function() {
-            // Solo requerir tipoPersona si el status no es 'disponible'
-            return this.status !== 'disponible';
+            // Requerir tipoPersona solo cuando el préstamo está activo (no disponible ni pendiente ni rechazado)
+            return !['disponible', 'pendiente', 'rechazado'].includes(this.status);
         },
         enum: {
             values: ['Estudiante', 'Profesor', 'Colaborador', 'Publico'],
@@ -34,7 +34,10 @@ const LoanSchema = new mongoose.Schema({
     },
     copyNumber: {
         type: Number,
-        required: [true, 'El número de copia es requerido'],
+        required: function() {
+            // Requerir número de copia cuando está prestado/atrasado/devuelto/etc., no para pendiente/disponible/rechazado
+            return !['disponible', 'pendiente', 'rechazado'].includes(this.status);
+        },
         min: [1, 'El número de copia debe ser mayor a 0']
     },
     isBorrowed: {
@@ -44,19 +47,16 @@ const LoanSchema = new mongoose.Schema({
     status: {
         type: String,
         enum: {
-            values: ['disponible', 'prestado', 'atrasado', 'devuelto', 'perdido', 'dañado'],
-            message: 'El estado debe ser: disponible, prestado, atrasado, devuelto, perdido o dañado'
+            values: ['disponible', 'pendiente', 'rechazado', 'prestado', 'atrasado', 'devuelto', 'perdido', 'dañado'],
+            message: 'El estado debe ser: disponible, pendiente, rechazado, prestado, atrasado, devuelto, perdido o dañado'
         },
         default: 'prestado'
     },
     loanStartDate: {
-        type: Date,
-        default: Date.now,
-        required: [true, 'La fecha de inicio del préstamo es requerida']
+        type: Date
     },
     dueDate: {
-        type: Date,
-        required: [true, 'La fecha de vencimiento es requerida']
+        type: Date
     },
     returnDate: {
         type: Date,
@@ -114,7 +114,7 @@ LoanSchema.pre('save', function(next) {
     const now = new Date();
     
     // Solo actualizar a 'atrasado' si está prestado y pasó la fecha de vencimiento
-    if (this.isBorrowed && this.status === 'prestado' && this.dueDate < now) {
+    if (this.isBorrowed && this.status === 'prestado' && this.dueDate && this.dueDate < now) {
         this.status = 'atrasado';
     }
     

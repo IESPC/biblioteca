@@ -100,6 +100,18 @@ export const updatePerson = async (personId: string, personData: Partial<Person>
   });
 };
 
+// Cambiar estado de persona
+export const changePersonStatus = async (
+  personId: string, 
+  estado: 'Activo' | 'Suspendido' | 'Vetado',
+  motivoEstado?: string
+): Promise<ApiResponse<Person>> => {
+  return apiRequest<ApiResponse<Person>>(`/persons/${personId}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ estado, motivoEstado }),
+  });
+};
+
 // Carga masiva: subir un CSV con varias personas
 export const uploadPersonsBulk = async (file: File, tipoPersona?: string): Promise<ApiResponse<Record<string, unknown>>> => {
   const token = localStorage.getItem('token');

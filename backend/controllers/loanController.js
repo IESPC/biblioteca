@@ -4,16 +4,16 @@ const User = require('../models/user');
 const mongoose = require('mongoose');
 const { validateLoanRules, calculateDueDate } = require('../middlewares/loanMiddleware');
 
-// Crear un nuevo préstamo
+// Crear una solicitud de préstamo (estado pendiente)
 const createLoan = async (req, res) => {
     try {
-        const { bookId, userId, copyNumber, dueDate, loanedBy = 'Sistema', loanType = 'standard' } = req.body;
+        let { bookId, userId, copyNumber, dueDate, loanedBy = 'Sistema', loanType = 'standard', notes } = req.body;
         
         // Validaciones básicas
-        if (!bookId || !userId || !copyNumber) {
+        if (!bookId || !userId) {
             return res.status(400).json({
                 success: false,
-                message: 'bookId, userId y copyNumber son requeridos'
+                message: 'bookId y userId son requeridos'
             });
         }
         
@@ -24,6 +24,47 @@ const createLoan = async (req, res) => {
                 success: false,
                 message: 'Libro no encontrado o inactivo'
             });
+        }
+        
+        // Si no se proporciona copyNumber, buscar una copia disponible del mismo ISBN
+        if (!copyNumber) {
+            // Buscar todas las copias con el mismo ISBN
+            const allCopiesWithISBN = await Book.find({ 
+                isbn: book.isbn, 
+                isActive: true 
+            }).select('_id');
+            
+            if (allCopiesWithISBN.length === 0) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'No hay copias disponibles de este libro'
+                });
+            }
+            
+            // Obtener IDs de todas las copias
+            const copyIds = allCopiesWithISBN.map(copy => copy._id);
+            
+            // Buscar cuáles están prestadas
+            const borrowedCopies = await Loan.find({
+                bookId: { $in: copyIds },
+                status: { $in: ['prestado', 'atrasado'] }
+            }).distinct('bookId');
+            
+            // Encontrar una copia disponible
+            const availableCopy = copyIds.find(id => 
+                !borrowedCopies.some(borrowedId => borrowedId.toString() === id.toString())
+            );
+            
+            if (!availableCopy) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'No hay copias disponibles de este libro para préstamo'
+                });
+            }
+            
+            // Usar el bookId de la copia disponible
+            bookId = availableCopy.toString();
+            copyNumber = 1; // Usamos 1 como número de copia genérico
         }
         
         // Verificar que el usuario existe y está activo
@@ -45,67 +86,26 @@ const createLoan = async (req, res) => {
             });
         }
         
-        // Verificar si ya existe una copia con ese número para ese libro
-        const existingCopy = await Loan.findOne({ bookId, copyNumber });
-        
-        if (existingCopy) {
-            // Si existe, verificar que esté disponible
-            if (existingCopy.status !== 'disponible') {
-                return res.status(400).json({
-                    success: false,
-                    message: `La copia #${copyNumber} no está disponible. Estado actual: ${existingCopy.status}`
-                });
-            }
-            
-            // Actualizar la copia existente para prestarla
-            existingCopy.userId = userId;
-            existingCopy.tipoPersona = user.tipoPersona;
-            existingCopy.isBorrowed = true;
-            existingCopy.status = 'prestado';
-            existingCopy.loanStartDate = new Date();
-            existingCopy.dueDate = dueDate ? new Date(dueDate) : calculateDueDate(loanType, user.personRef?.grado);
-            existingCopy.loanedBy = loanedBy;
-            existingCopy.returnDate = null;
-            existingCopy.returnedBy = null;
-            
-            await existingCopy.save();
-            
-            const populatedLoan = await Loan.findById(existingCopy._id)
-                .populate('bookId', 'title author isbn coverImage')
-                .populate('userId', 'username tipoPersona personRef');
-            
-            return res.status(200).json({
-                success: true,
-                message: 'Préstamo creado exitosamente',
-                data: {
-                    loan: populatedLoan,
-                    validationInfo: validationResult
-                }
-            });
-        }
-        
-        // Si no existe la copia, crear una nueva
+        // Crear solicitud en estado 'pendiente' (no asigna copia ni descuenta disponibilidad todavía)
         const loan = new Loan({
             bookId,
             userId,
             tipoPersona: user.tipoPersona,
-            copyNumber,
-            isBorrowed: true,
-            status: 'prestado',
-            loanStartDate: new Date(),
-            dueDate: dueDate ? new Date(dueDate) : calculateDueDate(loanType, user.personRef?.grado),
-            loanedBy
+            isBorrowed: false,
+            status: 'pendiente',
+            loanedBy,
+            notes: notes || ''
         });
-        
+
         await loan.save();
-        
+
         const populatedLoan = await Loan.findById(loan._id)
             .populate('bookId', 'title author isbn coverImage')
             .populate('userId', 'username tipoPersona personRef');
-        
+
         res.status(201).json({
             success: true,
-            message: 'Préstamo creado exitosamente',
+            message: 'Solicitud de préstamo creada y pendiente de aprobación',
             data: {
                 loan: populatedLoan,
                 validationInfo: validationResult
@@ -121,6 +121,92 @@ const createLoan = async (req, res) => {
     }
 };
 
+// Aprobar una solicitud de préstamo (admin/superadmin)
+const approveLoan = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { dueDays = 7, loanType = 'standard' } = req.body;
+        const pending = await Loan.findById(id).populate('bookId', 'isbn title').populate('userId', 'tipoPersona personRef');
+        if (!pending) {
+            return res.status(404).json({ success: false, message: 'Solicitud no encontrada' });
+        }
+        if (pending.status !== 'pendiente') {
+            return res.status(400).json({ success: false, message: 'La solicitud no está en estado pendiente' });
+        }
+
+        // Buscar copia disponible del mismo bookId
+        let copy = await Loan.findOne({ bookId: pending.bookId, status: 'disponible' });
+        const now = new Date();
+        const Person = require('../models/person');
+        // Obtener grado para dueDate
+        const user = await User.findById(pending.userId).populate('personRef');
+        const calculatedDue = calculateDueDate ? calculateDueDate(loanType, user?.personRef?.grado) : new Date(now.getTime() + dueDays*24*60*60*1000);
+
+        if (copy) {
+            copy.userId = pending.userId;
+            copy.tipoPersona = user.tipoPersona;
+            copy.isBorrowed = true;
+            copy.status = 'prestado';
+            copy.loanStartDate = now;
+            copy.dueDate = calculatedDue;
+            copy.loanedBy = req.user?.username || 'Sistema';
+            await copy.save();
+        } else {
+            // No existe copia disponible: crear una nueva copia con siguiente número
+            const lastCopy = await Loan.findOne({ bookId: pending.bookId }).sort({ copyNumber: -1 }).select('copyNumber');
+            const nextCopy = lastCopy ? (lastCopy.copyNumber || 0) + 1 : 1;
+            copy = await Loan.create({
+                bookId: pending.bookId,
+                userId: pending.userId,
+                tipoPersona: user.tipoPersona,
+                copyNumber: nextCopy,
+                isBorrowed: true,
+                status: 'prestado',
+                loanStartDate: now,
+                dueDate: calculatedDue,
+                loanedBy: req.user?.username || 'Sistema',
+                notes: pending.notes || ''
+            });
+        }
+
+        // Soft-delete de la solicitud pendiente para mantener historial
+        pending.isActive = false;
+        pending.deletedAt = new Date();
+        pending.notes = pending.notes ? `${pending.notes}. Aprobada y materializada en copia` : 'Aprobada y materializada en copia';
+        await pending.save();
+
+        const populated = await Loan.findById(copy._id)
+            .populate('bookId', 'title author isbn coverImage')
+            .populate('userId', 'username tipoPersona personRef');
+
+        res.status(200).json({ success: true, message: 'Solicitud aprobada', data: populated });
+    } catch (error) {
+        console.error('approveLoan error:', error);
+        res.status(500).json({ success: false, message: 'Error al aprobar la solicitud', error: error.message });
+    }
+};
+
+// Rechazar una solicitud de préstamo (admin/superadmin)
+const rejectLoan = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { reason = '' } = req.body;
+        const pending = await Loan.findById(id);
+        if (!pending) return res.status(404).json({ success: false, message: 'Solicitud no encontrada' });
+        if (pending.status !== 'pendiente') return res.status(400).json({ success: false, message: 'La solicitud no está en estado pendiente' });
+
+        pending.status = 'rechazado';
+        pending.isBorrowed = false;
+        if (reason) pending.notes = pending.notes ? `${pending.notes}. Rechazo: ${reason}` : `Rechazo: ${reason}`;
+        await pending.save();
+
+        res.status(200).json({ success: true, message: 'Solicitud rechazada', data: pending });
+    } catch (error) {
+        console.error('rejectLoan error:', error);
+        res.status(500).json({ success: false, message: 'Error al rechazar la solicitud', error: error.message });
+    }
+};
+
 // Devolver un libro
 const returnBook = async (req, res) => {
     try {
@@ -129,7 +215,14 @@ const returnBook = async (req, res) => {
         
         const loan = await Loan.findById(id)
             .populate('bookId', 'title author isbn coverImage')
-            .populate('userId', 'username tipoPersona personRef');
+            .populate({
+                path: 'userId',
+                select: 'username tipoPersona personRef',
+                populate: {
+                    path: 'personRef',
+                    select: 'name idNumber grado'
+                }
+            });
         
         if (!loan) {
             return res.status(404).json({
@@ -154,18 +247,22 @@ const returnBook = async (req, res) => {
         } else if (condition === 'perdido') {
             loan.status = 'perdido';
         } else {
-            loan.status = 'disponible';
+            loan.status = 'devuelto';
         }
         
         await loan.save();
         
+        // Transformar respuesta al formato del frontend
+        const transformedLoan = await transformLoanForFrontend(loan);
+        
         res.status(200).json({
             success: true,
             message: 'Libro devuelto exitosamente',
-            data: loan
+            data: transformedLoan
         });
         
     } catch (error) {
+        console.error('Error en returnBook:', error);
         res.status(500).json({
             success: false,
             message: 'Error al devolver el libro',
@@ -341,16 +438,86 @@ const getOverdueLoans = async (req, res) => {
     }
 };
 
+// Helper function para mapear status interno a frontend
+const mapStatusToFrontend = (loan) => {
+    let frontendStatus = 'borrowed';
+    if (loan.status === 'devuelto' || loan.status === 'disponible') {
+        frontendStatus = 'returned';
+    } else if (loan.status === 'atrasado') {
+        frontendStatus = 'overdue';
+    } else if (loan.status === 'pendiente') {
+        frontendStatus = 'pending';
+    } else if (loan.status === 'rechazado') {
+        frontendStatus = 'rejected';
+    } else if (loan.status === 'prestado') {
+        frontendStatus = 'borrowed';
+    }
+    
+    return frontendStatus;
+};
+
+// Helper function para transformar loan al formato del frontend
+const transformLoanForFrontend = async (loan) => {
+    const Person = require('../models/person');
+    
+    const loanObj = loan.toObject ? loan.toObject() : loan;
+    
+    // Obtener info de la persona si existe userId
+    let studentInfo = null;
+    if (loanObj.userId && loanObj.userId.personRef) {
+        const personId = loanObj.userId.personRef._id || loanObj.userId.personRef;
+        const person = await Person.findById(personId);
+        
+        if (person) {
+            studentInfo = {
+                _id: person._id,
+                name: (person.getNombreCompleto && person.getNombreCompleto()) || [person.apellido1, person.nombre1].filter(Boolean).join(' '),
+                idNumber: person.doc || person.idNumber || '',
+                grade: person.grado || ''
+            };
+        }
+    }
+    
+    return {
+        ...loanObj,
+        status: mapStatusToFrontend(loanObj),
+        loanDate: loanObj.loanStartDate,
+        studentId: studentInfo || {
+            _id: loanObj.userId?._id || '',
+            name: 'Usuario desconocido',
+            idNumber: '',
+            grade: ''
+        }
+    };
+};
+
 // Obtener historial completo de préstamos
 const getLoanHistory = async (req, res) => {
     try {
         const { page = 1, limit = 50, status, startDate, endDate, bookId, userId, tipoPersona } = req.query;
         
+        // Mapear status del frontend al backend si viene
+        let backendStatus = null;
+        if (status) {
+            const statusMap = {
+                'borrowed,overdue': ['prestado', 'atrasado'],
+                'borrowed': 'prestado',
+                'returned': 'devuelto',
+                'overdue': 'atrasado'
+            };
+            
+            if (status.includes(',')) {
+                backendStatus = { $in: statusMap[status] || ['prestado', 'atrasado'] };
+            } else {
+                backendStatus = statusMap[status] || status;
+            }
+        }
+        
         // Construir filtros
         let filters = {};
         
-        if (status) {
-            filters.status = status;
+        if (backendStatus) {
+            filters.status = backendStatus;
         }
         
         if (bookId) {
@@ -382,16 +549,28 @@ const getLoanHistory = async (req, res) => {
         
         const loans = await Loan.find(filters)
             .populate('bookId', 'title author isbn location coverImage')
-            .populate('userId', 'username tipoPersona personRef')
+            .populate({
+                path: 'userId',
+                select: 'username tipoPersona personRef',
+                populate: {
+                    path: 'personRef',
+                    select: 'name idNumber grado'
+                }
+            })
             .sort({ createdAt: -1 })
             .limit(options.limit * 1)
             .skip((options.page - 1) * options.limit);
             
         const total = await Loan.countDocuments(filters);
         
+        // Transformar loans al formato del frontend
+        const transformedLoans = await Promise.all(
+            loans.map(loan => transformLoanForFrontend(loan))
+        );
+        
         res.status(200).json({
             success: true,
-            data: loans,
+            data: transformedLoans,
             pagination: {
                 page: options.page,
                 limit: options.limit,
@@ -401,6 +580,7 @@ const getLoanHistory = async (req, res) => {
         });
         
     } catch (error) {
+        console.error('Error en getLoanHistory:', error);
         res.status(500).json({
             success: false,
             message: 'Error al obtener el historial de préstamos',
@@ -477,5 +657,7 @@ module.exports = {
     getLoansByUser,
     getOverdueLoans,
     getLoanHistory,
-    createBookCopies
+    createBookCopies,
+    approveLoan,
+    rejectLoan
 };

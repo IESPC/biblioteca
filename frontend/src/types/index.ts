@@ -104,6 +104,60 @@ export interface FormData {
   isActive: boolean;
 }
 
+// Tipos para permisos y roles
+export interface Permission {
+  _id: string;
+  name: string;
+  description: string;
+  resource: 'users' | 'persons' | 'books' | 'loans' | 'attendance' | 'spaces' | 'reports' | 'audit' | 'system' | 'permissions' | 'statistics';
+  action: 'create' | 'read' | 'update' | 'delete' | 'manage' | 'export' | 'import';
+  scope: 'own' | 'department' | 'all' | 'specific';
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Role {
+  _id: string;
+  name: string;
+  displayName: string;
+  description: string;
+  permissions: Permission[];
+  isSystem: boolean;
+  isActive: boolean;
+  level: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserPermissions {
+  user: {
+    id: string;
+    username: string;
+    role?: Role;
+  };
+  permissions: Permission[];
+}
+
+// Datos para formularios
+export interface PermissionFormData {
+  name: string;
+  description: string;
+  resource: Permission['resource'];
+  action: Permission['action'];
+  scope: Permission['scope'];
+}
+
+export interface RoleFormData {
+  name: string;
+  displayName: string;
+  description: string;
+  permissions: string[];
+  level: number;
+}
+
 // Respuesta de API
 export interface ApiResponse<T> {
   success: boolean;

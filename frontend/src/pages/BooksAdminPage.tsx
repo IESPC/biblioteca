@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import Navbar from '../components/Navbar';
 import BookTable from '../components/BookTable';
 import CreateBookModal from '../components/CreateBookModal';
@@ -10,8 +11,8 @@ import type { Book } from '../api/books';
 interface BooksAdminPageProps {
   user: User | null;
   person: Person | null;
-  setUser: React.Dispatch<React.SetStateAction<User | null>>;
-  setPerson: React.Dispatch<React.SetStateAction<Person | null>>;
+  setUser: Dispatch<SetStateAction<User | null>>;
+  setPerson: Dispatch<SetStateAction<Person | null>>;
 }
 
 const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, setPerson }) => {
