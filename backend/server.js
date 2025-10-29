@@ -5,6 +5,7 @@ const morgan = require('morgan');
 const connectDB = require('./config/db');
 const { initAgenda } = require('./jobs/agenda');
 const { initializePermissionSystem } = require('./utils/initializePermissions');
+const { ensureInitialSuperAdmin } = require('./utils/bootstrapSuperAdmin');
 
 const app = express();
 
@@ -17,6 +18,8 @@ setTimeout(async () => {
         const { initializePermissionSystem } = require('./utils/initializePermissions');
         await initializePermissionSystem();
         console.log('✅ Sistema de permisos inicializado');
+
+        await ensureInitialSuperAdmin();
     } catch (error) {
         console.error('❌ Error inicializando sistema de permisos:', error.message);
     }
