@@ -31,7 +31,31 @@ MAIL_PORT=587
 MAIL_USER=notificaciones@example.com
 MAIL_PASS=super-password
 LOG_LEVEL=info
+# --- Bootstrap inicial de SuperAdministrador ---
+SUPERADMIN_EMAIL=rector@example.com
+SUPERADMIN_PASSWORD=PasswordSegura123
+SUPERADMIN_DOC=123456789
+SUPERADMIN_NAME="Rector Ejemplo"
+# Opcionales con valores por defecto
+# SUPERADMIN_DOC_TYPE=CC
+# SUPERADMIN_GENDER=Masculino
+# SUPERADMIN_PHONE=3000000000
+# SUPERADMIN_ADDRESS=Calle 1 # 2-3
 ```
+
+**Variables obligatorias**
+
+- `SUPERADMIN_EMAIL`
+- `SUPERADMIN_PASSWORD`
+- `SUPERADMIN_DOC`
+- `SUPERADMIN_NAME`
+
+**Variables opcionales**
+
+- `SUPERADMIN_DOC_TYPE` (por defecto `CC`)
+- `SUPERADMIN_GENDER` (por defecto `Masculino`)
+- `SUPERADMIN_PHONE`
+- `SUPERADMIN_ADDRESS`
 
 ### 2.2 Frontend (`frontend/.env`)
 
@@ -64,6 +88,10 @@ VITE_FORCE_HTTPS=true
 4. **Configurar base de datos**:
    - Crear usuario con permisos `readWrite` en MongoDB.
    - Ejecutar scripts de inicialización si aplica (`backend/scripts/*.js`).
+5. **Verificar creación automática del SuperAdministrador**:
+   - Asegúrate de definir las variables de entorno anteriores antes de iniciar el backend.
+   - Al arrancar `npm run dev:backend` o `node server.js`, revisa la consola: si no existía ningún superadmin activo se creará uno nuevo y se mostrará el username generado.
+   - Si ya existe un superadmin, el proceso indicará que no se realizará ninguna creación adicional.
 
 ## 4. Despliegue del Backend
 
