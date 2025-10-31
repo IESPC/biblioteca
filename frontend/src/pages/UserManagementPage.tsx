@@ -3,6 +3,7 @@ import Navbar from '../components/Navbar';
 import type { User, Person } from '../api/auth';
 import type { UserUpdateData } from '../types';
 import EditUserModal from '../components/EditUserModal';
+import CreateUserModal from '../components/CreateUserModal';
 import { getUsers, updateUser } from '../api/users';
 import CreateUsersByGradeDashboardModal from '../components/CreateUsersByGradeDashboardModal';
 
@@ -43,6 +44,9 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
 
   // Estado para creación por grado (solo SuperAdmin)
   const [showCreateByGradeModal, setShowCreateByGradeModal] = useState(false);
+  
+  // Estado para el modal de creación de usuario
+  const [showCreateUserModal, setShowCreateUserModal] = useState(false);
 
   // Estados de paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -352,30 +356,22 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
               </p>
             </div>
             
-            {canCreateUsers && (
-              <div className="flex space-x-3">
+            <div className="flex space-x-3">
+              <button
+                onClick={() => setShowCreateUserModal(true)}
+                className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded"
+              >
+                Crear Usuario
+              </button>
+              {currentUserRole === 'superadmin' && (
                 <button
-                  onClick={() => {
-                    // TODO: Implementar modal de creación
-                    alert('Función de crear usuario en desarrollo');
-                  }}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md flex items-center space-x-2 transition-colors"
+                  onClick={() => setShowCreateByGradeModal(true)}
+                  className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
                 >
-                  <span>➕</span>
-                  <span>Crear Usuario</span>
+                  Crear Usuarios por Grado
                 </button>
-
-                {currentUserRole === 'superadmin' && (
-                  <button
-                    onClick={() => setShowCreateByGradeModal(true)}
-                    className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md flex items-center space-x-2 transition-colors"
-                  >
-                    <span>🎓</span>
-                    <span>Crear por Grado</span>
-                  </button>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* Stats Cards */}
@@ -754,10 +750,24 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
         currentUserId={currentUserId || ''}
       />
 
-      {/* Modal de creación por grado */}
+      {/* Modal para crear usuarios por grado */}
       <CreateUsersByGradeDashboardModal
         isOpen={showCreateByGradeModal}
         onClose={() => setShowCreateByGradeModal(false)}
+      />
+      
+      {/* Modal para crear usuario individual */}
+      <CreateUserModal
+        isOpen={showCreateUserModal}
+        onClose={() => setShowCreateUserModal(false)}
+        onSuccess={(message) => {
+          // Recargar la lista de usuarios después de crear uno nuevo
+          fetchUsers();
+          // Mostrar mensaje de éxito
+          alert(message);
+        }}
+        currentUserRole={currentUserRole as 'superadmin' | 'admin'}
+        isMasterSuperAdmin={currentUserRole === 'superadmin'}
       />
     </div>
   );
