@@ -3,6 +3,7 @@ const Book = require('../models/book');
 const User = require('../models/user');
 const mongoose = require('mongoose');
 const { validateLoanRules, calculateDueDate } = require('../middlewares/loanMiddleware');
+const Log = require('../models/Log');
 
 // Crear una solicitud de préstamo (estado pendiente)
 const createLoan = async (req, res) => {
@@ -134,6 +135,21 @@ const approveLoan = async (req, res) => {
             return res.status(400).json({ success: false, message: 'La solicitud no está en estado pendiente' });
         }
 
+        // VALIDACIÓN: Verificar disponibilidad de copias antes de aprobar
+        const book = await Book.findById(pending.bookId);
+        if (!book) {
+            return res.status(404).json({ success: false, message: 'Libro no encontrado' });
+        }
+        
+        const availability = await book.getAvailabilityInfo();
+        if (!availability.isAvailable || availability.availableCopies <= 0) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'No hay copias disponibles de este libro para aprobar el préstamo',
+                availability: availability
+            });
+        }
+
         // Buscar copia disponible del mismo bookId
         let copy = await Loan.findOne({ bookId: pending.bookId, status: 'disponible' });
         const now = new Date();
@@ -171,9 +187,34 @@ const approveLoan = async (req, res) => {
 
         // Soft-delete de la solicitud pendiente para mantener historial
         pending.isActive = false;
+        pending.status = 'prestado'; // ✅ CAMBIAR STATUS PARA QUE NO APAREZCA EN PENDIENTES
+        pending.copyNumber = copy.copyNumber; // ✅ Agregar copyNumber para cumplir validación
         pending.deletedAt = new Date();
         pending.notes = pending.notes ? `${pending.notes}. Aprobada y materializada en copia` : 'Aprobada y materializada en copia';
         await pending.save();
+
+        // Registrar log de préstamo aprobado
+        await Log.crear({
+            tipo: 'INFO',
+            categoria: 'LOAN',
+            accion: 'LOAN_APPROVED',
+            descripcion: `Préstamo aprobado: ${pending.bookId.title} para ${user.username}`,
+            usuario: req.user.id,
+            usuarioNombre: req.user.username,
+            ip: req.ip,
+            userAgent: req.get('User-Agent'),
+            datos: {
+                loanId: copy._id,
+                bookId: pending.bookId._id,
+                bookTitle: pending.bookId.title,
+                bookIsbn: pending.bookId.isbn,
+                userId: pending.userId._id,
+                userUsername: user.username,
+                copyNumber: copy.copyNumber,
+                dueDate: calculatedDue,
+                loanType: loanType
+            }
+        });
 
         const populated = await Loan.findById(copy._id)
             .populate('bookId', 'title author isbn coverImage')
@@ -650,9 +691,205 @@ const createBookCopies = async (req, res) => {
     }
 };
 
+// Obtener préstamos del usuario actual
+const getMyLoans = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        
+        // Buscar préstamos del usuario
+        const loans = await Loan.find({ 
+            userId: userId,
+            isActive: true 
+        })
+        .populate('bookId', 'title author isbn coverImage')
+        .populate('userId', 'username')
+        .sort({ createdAt: -1 });
+        
+        res.status(200).json({
+            success: true,
+            loans: loans,
+            count: loans.length
+        });
+        
+    } catch (error) {
+        console.error('Error getting my loans:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al obtener préstamos',
+            error: error.message
+        });
+    }
+};
+
+// Solicitar prórroga de préstamo
+const requestExtension = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { reason, requestedDays = 7 } = req.body;
+        
+        // Buscar el préstamo
+        const loan = await Loan.findById(id).populate('bookId').populate('userId');
+        if (!loan) {
+            return res.status(404).json({
+                success: false,
+                message: 'Préstamo no encontrado'
+            });
+        }
+        
+        // Verificar que el préstamo esté activo
+        if (loan.status !== 'prestado') {
+            return res.status(400).json({
+                success: false,
+                message: 'Solo se puede solicitar prórroga para préstamos activos'
+            });
+        }
+        
+        // Verificar que el usuario solicitante sea el dueño del préstamo o un admin
+        if (loan.userId._id.toString() !== req.user.id && req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+            return res.status(403).json({
+                success: false,
+                message: 'No tienes permisos para solicitar prórroga de este préstamo'
+            });
+        }
+        
+        // Crear solicitud de prórroga
+        const extensionRequest = {
+            loanId: loan._id,
+            requestedBy: req.user.id,
+            reason: reason || 'Solicitud de prórroga',
+            requestedDays: parseInt(requestedDays),
+            currentDueDate: loan.dueDate,
+            requestedDate: new Date(),
+            status: 'pending', // pending, approved, rejected
+            reviewedBy: null,
+            reviewedAt: null,
+            reviewComments: null
+        };
+        
+        // Guardar la solicitud (podría ser en una colección separada o como un campo en el préstamo)
+        loan.extensionRequest = extensionRequest;
+        await loan.save();
+        
+        // Registrar log
+        await Log.crear({
+            tipo: 'INFO',
+            categoria: 'LOAN',
+            accion: 'EXTENSION_REQUESTED',
+            descripcion: `Solicitud de prórroga para préstamo de "${loan.bookId.title}"`,
+            usuario: req.user.id,
+            usuarioNombre: req.user.username,
+            ip: req.ip,
+            userAgent: req.get('User-Agent'),
+            datos: {
+                loanId: loan._id,
+                bookTitle: loan.bookId.title,
+                requestedDays: requestedDays,
+                reason: reason
+            }
+        });
+        
+        res.status(200).json({
+            success: true,
+            message: 'Solicitud de prórroga enviada correctamente',
+            data: {
+                loanId: loan._id,
+                requestStatus: 'pending'
+            }
+        });
+        
+    } catch (error) {
+        console.error('Error requesting extension:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al solicitar prórroga',
+            error: error.message
+        });
+    }
+};
+
+// Aprobar/rechazar solicitud de prórroga
+const reviewExtensionRequest = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { approved, reviewComments, newDueDate } = req.body;
+        
+        // Buscar el préstamo con solicitud de prórroga
+        const loan = await Loan.findById(id).populate('bookId').populate('userId');
+        if (!loan || !loan.extensionRequest) {
+            return res.status(404).json({
+                success: false,
+                message: 'Solicitud de prórroga no encontrada'
+            });
+        }
+        
+        // Verificar que sea admin o superadmin
+        if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+            return res.status(403).json({
+                success: false,
+                message: 'No tienes permisos para revisar solicitudes de prórroga'
+            });
+        }
+        
+        // Actualizar la solicitud
+        loan.extensionRequest.status = approved ? 'approved' : 'rejected';
+        loan.extensionRequest.reviewedBy = req.user.id;
+        loan.extensionRequest.reviewedAt = new Date();
+        loan.extensionRequest.reviewComments = reviewComments || '';
+        
+        if (approved) {
+            // Aprobar la prórroga - extender la fecha de devolución
+            const newDate = newDueDate ? new Date(newDueDate) : 
+                           new Date(loan.dueDate.getTime() + loan.extensionRequest.requestedDays * 24 * 60 * 60 * 1000);
+            loan.dueDate = newDate;
+            loan.extensionRequest.approvedDueDate = newDate;
+        }
+        
+        await loan.save();
+        
+        // Registrar log
+        await Log.crear({
+            tipo: 'INFO',
+            categoria: 'LOAN',
+            accion: approved ? 'EXTENSION_APPROVED' : 'EXTENSION_REJECTED',
+            descripcion: `${approved ? 'Aprobada' : 'Rechazada'} solicitud de prórroga para "${loan.bookId.title}"`,
+            usuario: req.user.id,
+            usuarioNombre: req.user.username,
+            ip: req.ip,
+            userAgent: req.get('User-Agent'),
+            datos: {
+                loanId: loan._id,
+                bookTitle: loan.bookId.title,
+                approved: approved,
+                reviewComments: reviewComments
+            }
+        });
+        
+        res.status(200).json({
+            success: true,
+            message: `Solicitud de prórroga ${approved ? 'aprobada' : 'rechazada'} correctamente`,
+            data: {
+                loanId: loan._id,
+                status: loan.extensionRequest.status,
+                newDueDate: approved ? loan.dueDate : null
+            }
+        });
+        
+    } catch (error) {
+        console.error('Error reviewing extension request:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al revisar solicitud de prórroga',
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     createLoan,
     returnBook,
+    requestExtension,
+    reviewExtensionRequest,
+    getMyLoans,
     postponeLoan,
     getLoansByUser,
     getOverdueLoans,

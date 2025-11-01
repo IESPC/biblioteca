@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import Navbar from '../components/Navbar';
+import type { Loan } from '../api/loans';
 import CreateLoanModal from '../components/CreateLoanModal';
 import type { User, Person } from '../api/auth';
 
@@ -11,28 +11,6 @@ interface LoansPageProps {
   setPerson: Dispatch<SetStateAction<Person | null>>;
 }
 
-interface Loan {
-  _id: string;
-  bookId: {
-    _id: string;
-    title: string;
-    author: string;
-    isbn: string;
-    coverImage?: string;
-  };
-  studentId: {
-    _id: string;
-    name: string;
-    idNumber: string;
-    grade: string;
-  };
-  loanDate: string;
-  dueDate: string;
-  returnDate?: string;
-  status: 'borrowed' | 'returned' | 'overdue';
-  notes?: string;
-}
-
 const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson }) => {
   const [activeTab, setActiveTab] = useState<'pending' | 'active' | 'history'>('active');
   const [loans, setLoans] = useState<Loan[]>([]);
@@ -40,10 +18,39 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [studentModal, setStudentModal] = useState<{open: boolean, person: any | null, loading?: boolean}>({open: false, person: null, loading: false});
+  const [pendingCount, setPendingCount] = useState(0);
+  const [approveModal, setApproveModal] = useState<{open: boolean, loanId: string | null, days: number}>({open: false, loanId: null, days: 15});
+  const [extendModal, setExtendModal] = useState<{open: boolean, loanId: string | null, days: number}>({open: false, loanId: null, days: 15});
 
   useEffect(() => {
+    console.log('🔄 Cambiando a pestaña:', activeTab, '- Recargando préstamos...');
     fetchLoans();
-  }, [activeTab]);
+    fetchPendingCount();
+  }, [activeTab, user]);
+
+  const fetchPendingCount = async () => {
+    const isAdmin = user && (user.role === 'admin' || user.role === 'superadmin');
+    if (!isAdmin) return;
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`http://localhost:5000/api/loans?status=pendiente&_t=${Date.now()}`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
+      const data = await response.json();
+      if (data.success) {
+        setPendingCount(data.data.length);
+      }
+    } catch (e) {
+      console.error('Error obteniendo conteo de pendientes:', e);
+    }
+  };
+
+  useEffect(() => {
+    fetchPendingCount();
+  }, [user, loans]);
 
   const fetchLoans = async () => {
     setLoading(true);
@@ -57,13 +64,12 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
         url = `http://localhost:5000/api/loans?status=${encodeURIComponent(statusParam)}&_t=${Date.now()}`;
       } else if (user) {
         const statusParam = activeTab === 'active' ? 'prestado,atrasado' : (activeTab === 'history' ? 'devuelto' : 'pendiente');
-        url = `http://localhost:5000/api/loans/user/${user.id}?status=${encodeURIComponent(statusParam)}&_t=${Date.now()}`;
+        url = `http://localhost:5000/api/loans/user/${user._id}?status=${encodeURIComponent(statusParam)}&_t=${Date.now()}`;
       }
 
       const response = await fetch(url, {
         headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          'Cache-Control': 'no-cache'
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
         }
       });
       
@@ -122,27 +128,67 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
     }
   };
 
-  const handleApprove = async (loanId: string) => {
-    if (!confirm('¿Aprobar esta solicitud de préstamo?')) return;
+  const handleApprove = (loanId: string) => {
+    setApproveModal({open: true, loanId, days: 15});
+  };
+
+  const confirmApprove = async () => {
+    if (!approveModal.loanId) return;
     try {
       const token = localStorage.getItem('token');
-      const resp = await fetch(`http://localhost:5000/api/loans/${loanId}/approve`, {
+      const resp = await fetch(`http://localhost:5000/api/loans/${approveModal.loanId}/approve`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
-        }
+        },
+        body: JSON.stringify({ days: approveModal.days })
       });
       const data = await resp.json();
       if (data.success) {
-        alert('✅ Solicitud aprobada');
-        fetchLoans();
+        alert(`✅ Solicitud aprobada por ${approveModal.days} días`);
+        setApproveModal({open: false, loanId: null, days: 15});
+        
+        // Forzar recarga de préstamos y conteo de pendientes
+        console.log('🔄 Recargando préstamos después de aprobar...');
+        await fetchLoans();
+        await fetchPendingCount(); // También recargar el conteo de pendientes
       } else {
         alert('❌ ' + (data.message || 'No se pudo aprobar'));
       }
     } catch (e) {
       console.error(e);
       alert('❌ Error de conexión al aprobar');
+    }
+  };
+
+  const handleExtend = (loanId: string) => {
+    setExtendModal({open: true, loanId, days: 15});
+  };
+
+  const confirmExtend = async () => {
+    if (!extendModal.loanId) return;
+    try {
+      const token = localStorage.getItem('token');
+      const resp = await fetch(`http://localhost:5000/api/loans/${extendModal.loanId}/extend`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ days: extendModal.days })
+      });
+      const data = await resp.json();
+      if (data.success) {
+        alert(`✅ Préstamo extendido por ${extendModal.days} días`);
+        setExtendModal({open: false, loanId: null, days: 15});
+        fetchLoans();
+      } else {
+        alert('❌ ' + (data.message || 'No se pudo extender'));
+      }
+    } catch (e) {
+      console.error(e);
+      alert('❌ Error de conexión al extender');
     }
   };
 
@@ -161,7 +207,11 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
       const data = await resp.json();
       if (data.success) {
         alert('✅ Solicitud rechazada');
-        fetchLoans();
+        
+        // Forzar recarga de préstamos y conteo de pendientes
+        console.log('🔄 Recargando préstamos después de rechazar...');
+        await fetchLoans();
+        await fetchPendingCount(); // También recargar el conteo de pendientes
       } else {
         alert('❌ ' + (data.message || 'No se pudo rechazar'));
       }
@@ -170,6 +220,8 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
       alert('❌ Error de conexión al rechazar');
     }
   };
+
+  const isAdmin = user && (user.role === 'admin' || user.role === 'superadmin');
 
   const filteredLoans = loans.filter(loan => {
     if (!searchTerm) return true;
@@ -232,8 +284,6 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navbar user={user} person={person} setUser={setUser} setPerson={setPerson} />
-      
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
@@ -242,8 +292,18 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
             </svg>
             Gestión de Préstamos
+            {isAdmin && pendingCount > 0 && (
+              <span className="ml-3 inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800 animate-pulse">
+                {pendingCount} {pendingCount === 1 ? 'Solicitud Pendiente' : 'Solicitudes Pendientes'}
+              </span>
+            )}
           </h1>
-          <p className="mt-2 text-gray-600">Administra los préstamos y devoluciones de libros</p>
+          <p className="mt-2 text-gray-600">
+            Administra los préstamos y devoluciones de libros
+            {isAdmin && pendingCount > 0 && (
+              <span className="ml-2 text-red-600 font-semibold">⚠️ Hay solicitudes pendientes por aprobar</span>
+            )}
+          </p>
         </div>
 
         {/* Tabs */}
@@ -334,7 +394,7 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Libro</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Estudiante</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fecha Préstamo</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fecha Préstamo/Solicitud</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fecha Devolución</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Estado</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Acciones</th>
@@ -381,12 +441,24 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
                         })()}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-500">
-                        {new Date(loan.loanDate).toLocaleDateString('es-CO')}
+                        {(loan as any).status === 'pendiente' 
+                          ? (loan.createdAt 
+                              ? `Solicitud: ${new Date(loan.createdAt).toLocaleDateString('es-CO')}`
+                              : 'Pendiente por definir')
+                          : (loan.loanDate 
+                              ? new Date(loan.loanDate).toLocaleDateString('es-CO')
+                              : 'Por definir')
+                        }
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-500">
-                        {loan.returnDate 
-                          ? new Date(loan.returnDate).toLocaleDateString('es-CO')
-                          : new Date(loan.dueDate).toLocaleDateString('es-CO')
+                        {(loan as any).status === 'pendiente' 
+                          ? '-' // No mostrar fecha devolución para pendientes
+                          : (loan.returnDate 
+                              ? new Date(loan.returnDate).toLocaleDateString('es-CO')
+                              : (loan.dueDate 
+                                  ? new Date(loan.dueDate).toLocaleDateString('es-CO')
+                                  : 'Por definir')
+                            )
                         }
                       </td>
                       <td className="px-6 py-4">
@@ -394,12 +466,22 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
                       </td>
                       <td className="px-6 py-4 flex gap-2">
                         {((loan as any).status === 'prestado' || (loan as any).status === 'borrowed') && (
-                          <button
-                            onClick={() => handleReturn(loan._id)}
-                            className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700 transition-colors"
-                          >
-                            Devolver
-                          </button>
+                          <>
+                            <button
+                              onClick={() => handleReturn(loan._id)}
+                              className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700 transition-colors"
+                            >
+                              Devolver
+                            </button>
+                            {isAdmin && (
+                              <button
+                                onClick={() => handleExtend(loan._id)}
+                                className="px-3 py-1 bg-orange-600 text-white text-sm rounded hover:bg-orange-700 transition-colors"
+                              >
+                                Extender
+                              </button>
+                            )}
+                          </>
                         )}
                         {(user && (user.role === 'admin' || user.role === 'superadmin') && ((loan as any).status === 'pendiente' || (loan as any).status === 'pending')) && (
                           <>
@@ -433,7 +515,7 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
               <div>
                 <p className="text-sm text-gray-600">Préstamos Activos</p>
                 <p className="text-2xl font-bold text-blue-600">
-                  {loans.filter(l => l.status === 'borrowed').length}
+                  {loans.filter(l => l.status === 'prestado').length}
                 </p>
               </div>
               <div className="bg-blue-100 p-3 rounded-full">
@@ -449,7 +531,7 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
               <div>
                 <p className="text-sm text-gray-600">Retrasados</p>
                 <p className="text-2xl font-bold text-red-600">
-                  {loans.filter(l => l.status === 'borrowed' && new Date(l.dueDate) < new Date()).length}
+                  {loans.filter(l => l.status === 'prestado' && new Date(l.dueDate) < new Date()).length}
                 </p>
               </div>
               <div className="bg-red-100 p-3 rounded-full">
@@ -514,6 +596,84 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson 
                 </div>
               );
             })()}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Aprobar Préstamo */}
+      {approveModal.open && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Aprobar Solicitud de Préstamo</h3>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Días de préstamo:
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="90"
+                value={approveModal.days}
+                onChange={(e) => setApproveModal({...approveModal, days: parseInt(e.target.value) || 15})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+              <p className="mt-2 text-sm text-gray-500">
+                Fecha de devolución: {new Date(Date.now() + approveModal.days * 24 * 60 * 60 * 1000).toLocaleDateString('es-CO')}
+              </p>
+            </div>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setApproveModal({open: false, loanId: null, days: 15})}
+                className="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={confirmApprove}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                Aprobar Préstamo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Extender Préstamo */}
+      {extendModal.open && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Extender Préstamo</h3>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Días adicionales:
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="90"
+                value={extendModal.days}
+                onChange={(e) => setExtendModal({...extendModal, days: parseInt(e.target.value) || 15})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+              />
+              <p className="mt-2 text-sm text-gray-500">
+                Se extenderá por {extendModal.days} días adicionales
+              </p>
+            </div>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setExtendModal({open: false, loanId: null, days: 15})}
+                className="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={confirmExtend}
+                className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
+              >
+                Extender Préstamo
+              </button>
+            </div>
           </div>
         </div>
       )}

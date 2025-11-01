@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import Navbar from '../components/Navbar';
 import type { User, Person } from '../api/auth';
 import type { UserUpdateData } from '../types';
 import EditUserModal from '../components/EditUserModal';
 import CreateUserModal from '../components/CreateUserModal';
+import UserPermissionsModal from '../components/UserPermissionsModal';
 import { getUsers, updateUser } from '../api/users';
+import { authAPI } from '../api/auth';
 import CreateUsersByGradeDashboardModal from '../components/CreateUsersByGradeDashboardModal';
 
 interface UserManagementProps {
@@ -12,6 +13,7 @@ interface UserManagementProps {
 }
 
 interface UserWithDetails extends User {
+  _id: string;
   lastLogin?: string;
   createdBy?: string;
   updatedBy?: string;
@@ -21,15 +23,6 @@ interface UserWithDetails extends User {
 }
 
 const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) => {
-  // Estados para Navbar
-  const [user, setUser] = useState<User | null>(null);
-  const [person, setPerson] = useState<Person | null>(null);
-  useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    const savedPerson = localStorage.getItem('person');
-    if (savedUser) setUser(JSON.parse(savedUser));
-    if (savedPerson) setPerson(JSON.parse(savedPerson) as Person);
-  }, []);
 
   const [users, setUsers] = useState<UserWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +40,10 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
   
   // Estado para el modal de creación de usuario
   const [showCreateUserModal, setShowCreateUserModal] = useState(false);
+
+  // Estado para el modal de permisos
+  const [showPermissionsModal, setShowPermissionsModal] = useState(false);
+  const [selectedUserForPermissions, setSelectedUserForPermissions] = useState<UserWithDetails | null>(null);
 
   // Estados de paginación
   const [currentPage, setCurrentPage] = useState(1);
@@ -239,6 +236,46 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
     return false;
   };
 
+  // Función para manejar permisos de usuario
+  const handlePermissions = (user: UserWithDetails) => {
+    setSelectedUserForPermissions(user);
+    setShowPermissionsModal(true);
+  };
+
+  const handleUpdatePermissions = async (userId: string, permissions: { canChangeBookImages?: boolean }) => {
+    try {
+      await authAPI.updateUserPermissions(userId, permissions);
+      
+      // Actualizar el usuario en la lista local
+      setUsers(prevUsers => 
+        prevUsers.map(user => 
+          (user.id || user._id) === userId 
+            ? { ...user, specialPermissions: permissions }
+            : user
+        )
+      );
+      
+      // Si el usuario actual está siendo modificado, forzar recarga de datos
+      const currentUserId = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')).id : null;
+      if (userId === currentUserId) {
+        console.log('🔄 Usuario actual modificado, forzando recarga de datos...');
+        // Opción 1: Recargar datos del usuario desde el backend
+        // Opción 2: Forzar logout y login nuevamente
+        alert('⚠️ Tus permisos han sido actualizados. Por favor cierra sesión y vuelve a iniciar sesión para que los cambios tengan efecto.');
+      } else {
+        alert('Permisos actualizados exitosamente');
+      }
+    } catch (error) {
+      console.error('Error updating permissions:', error);
+      throw error;
+    }
+  };
+
+  const handleClosePermissionsModal = () => {
+    setShowPermissionsModal(false);
+    setSelectedUserForPermissions(null);
+  };
+
   // Filtrar usuarios según la búsqueda y filtros
   const filteredUsers = users.filter(user => {
     const userId = getUserId(user);
@@ -310,7 +347,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+      <div>
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
           <p className="mt-4 text-gray-600">Cargando usuarios...</p>
@@ -321,7 +358,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+      <div>
         <div className="text-center">
           <div className="text-red-600 text-6xl mb-4">⚠️</div>
           <h2 className="text-2xl font-bold text-red-600 mb-2">Error</h2>
@@ -338,9 +375,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <Navbar user={user} person={person} setUser={setUser} setPerson={setPerson} />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center justify-between">
@@ -363,7 +398,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
               >
                 Crear Usuario
               </button>
-              {currentUserRole === 'superadmin' && (
+              {(currentUserRole === 'superadmin' || currentUserRole === 'admin') && (
                 <button
                   onClick={() => setShowCreateByGradeModal(true)}
                   className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
@@ -502,6 +537,12 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                     Estado
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Último Login
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Creado
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Acciones
                   </th>
                 </tr>
@@ -616,6 +657,18 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                               title="Editar usuario"
                             >
                               ✏️ Editar
+                            </button>
+                          )}
+
+                          {/* Permissions */}
+                          {(currentUserRole === 'admin' || currentUserRole === 'superadmin') && user.role === 'user' && (
+                            <button
+                              key={`perm-btn-${userId}-${index}`}
+                              onClick={() => handlePermissions(user)}
+                              className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-purple-100 text-purple-700 hover:bg-purple-200 transition-colors"
+                              title="Gestionar permisos especiales"
+                            >
+                              🔐 Permisos
                             </button>
                           )}
                         </div>
@@ -737,38 +790,40 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
             </div>
           )}
         </div>
-      </div>
+        
+        <EditUserModal
+          isOpen={showEditModal}
+          onClose={handleCloseEditModal}
+          user={selectedUser}
+          person={selectedPerson}
+          onSave={handleSaveUser}
+          currentUserRole={currentUserRole}
+          currentUserId={currentUserId || ''}
+        />
+        
+        <CreateUsersByGradeDashboardModal
+          isOpen={showCreateByGradeModal}
+          onClose={() => setShowCreateByGradeModal(false)}
+          currentUserRole={currentUserRole as 'superadmin' | 'admin'}
+        />
+        
+        <CreateUserModal
+          isOpen={showCreateUserModal}
+          onClose={() => setShowCreateUserModal(false)}
+          onSuccess={(message) => {
+            fetchUsers();
+            alert(message);
+          }}
+          currentUserRole={currentUserRole as 'superadmin' | 'admin'}
+          isMasterSuperAdmin={currentUserRole === 'superadmin'}
+        />
 
-      {/* Modal de edición de usuario */}
-      <EditUserModal
-        isOpen={showEditModal}
-        onClose={handleCloseEditModal}
-        user={selectedUser}
-        person={selectedPerson}
-        onSave={handleSaveUser}
-        currentUserRole={currentUserRole}
-        currentUserId={currentUserId || ''}
-      />
-
-      {/* Modal para crear usuarios por grado */}
-      <CreateUsersByGradeDashboardModal
-        isOpen={showCreateByGradeModal}
-        onClose={() => setShowCreateByGradeModal(false)}
-      />
-      
-      {/* Modal para crear usuario individual */}
-      <CreateUserModal
-        isOpen={showCreateUserModal}
-        onClose={() => setShowCreateUserModal(false)}
-        onSuccess={(message) => {
-          // Recargar la lista de usuarios después de crear uno nuevo
-          fetchUsers();
-          // Mostrar mensaje de éxito
-          alert(message);
-        }}
-        currentUserRole={currentUserRole as 'superadmin' | 'admin'}
-        isMasterSuperAdmin={currentUserRole === 'superadmin'}
-      />
+        <UserPermissionsModal
+          isOpen={showPermissionsModal}
+          onClose={handleClosePermissionsModal}
+          user={selectedUserForPermissions}
+          onUpdate={handleUpdatePermissions}
+        />
     </div>
   );
 };

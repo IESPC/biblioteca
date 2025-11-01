@@ -26,11 +26,17 @@ const UserSchema = new mongoose.Schema({
     personRef: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Person',
-        required: [true, 'La referencia a la persona es requerida']
+        required: function() {
+            // Solo es requerido si no es Master SuperAdmin
+            return !this.isMasterSuperAdmin;
+        }
     },
     tipoPersona: {
         type: String,
-        required: [true, 'El tipo de persona es requerido'],
+        required: function() {
+            // Solo es requerido si no es Master SuperAdmin
+            return !this.isMasterSuperAdmin;
+        },
         enum: {
             values: ['Estudiante', 'Profesor', 'Colaborador', 'Publico'],
             message: 'El tipo de persona debe ser: Estudiante, Profesor, Colaborador o Publico'
@@ -39,6 +45,12 @@ const UserSchema = new mongoose.Schema({
     isActive: {
         type: Boolean,
         default: true
+    },
+    specialPermissions: {
+        canChangeBookImages: {
+            type: Boolean,
+            default: false
+        }
     },
     deletedAt: {
         type: Date,
@@ -139,7 +151,8 @@ UserSchema.methods.getUserInfo = function() {
         tipoPersona: this.tipoPersona,
         isActive: this.isActive,
         fechaCreacion: this.fechaCreacion,
-        lastLogin: this.lastLogin
+        lastLogin: this.lastLogin,
+        isMasterSuperAdmin: this.isMasterSuperAdmin
     };
 };
 

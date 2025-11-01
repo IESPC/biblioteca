@@ -1,18 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import Navbar from '../components/Navbar';
 import BookTable from '../components/BookTable';
+import BookGrid from '../components/BookGrid';
 import CreateBookModal from '../components/CreateBookModal';
 import EditBookModal from '../components/EditBookModal';
+import BulkUploadBooksModal from '../components/BulkUploadBooksModal';
 import { useBooks } from '../hooks/useBooks';
+import { booksApi } from '../api/books';
 import type { User, Person } from '../api/auth';
 import type { Book } from '../api/books';
 
 interface BooksAdminPageProps {
-  user: User | null;
-  person: Person | null;
-  setUser: Dispatch<SetStateAction<User | null>>;
-  setPerson: Dispatch<SetStateAction<Person | null>>;
+  user?: User | null;
+  person?: Person | null;
+  setUser?: Dispatch<SetStateAction<User | null>>;
+  setPerson?: Dispatch<SetStateAction<Person | null>>;
 }
 
 const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, setPerson }) => {
@@ -20,8 +22,11 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
   const { books, loading, error, refetch, searchBooks } = useBooks();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('grid');
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,9 +63,48 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
     // TODO: Implementar eliminación
   };
 
+  const handleImageChange = async (bookId: string, file: File) => {
+    try {
+      setUploadingImage(true);
+      
+      // Crear FormData para subir la imagen
+      const formData = new FormData();
+      formData.append('coverImage', file);
+      
+      // Llamar a la API para actualizar la imagen
+      await booksApi.updateBookCover(bookId, formData);
+      
+      // Recargar libros para mostrar la nueva imagen
+      await refetch();
+      
+      // Mostrar mensaje de éxito
+      alert('Imagen actualizada exitosamente');
+    } catch (error) {
+      console.error('Error al actualizar imagen:', error);
+      alert('Error al actualizar la imagen');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  // Verificar si el usuario puede cambiar imágenes (admin, superadmin, o user con permiso especial)
+  const canChangeImages = user?.role === 'admin' || 
+                          user?.role === 'superadmin' || 
+                          (user?.role === 'user' && user?.specialPermissions?.canChangeBookImages);
+  
+  // Debug: mostrar información del usuario y permisos
+  console.log('📸 BooksAdminPage - User info COMPLETO:', {
+    userCompleto: user,
+    role: user?.role,
+    specialPermissions: user?.specialPermissions,
+    canChangeImages,
+    tieneSpecialPermissions: !!user?.specialPermissions,
+    tieneCanChangeBookImages: user?.specialPermissions?.canChangeBookImages
+  });
+
   return (
+    
     <div className="min-h-screen bg-gray-50">
-      <Navbar user={user} person={person} setUser={setUser} setPerson={setPerson} />
       <div className="max-w-7xl mx-auto py-8 px-4">
         <h1 className="text-3xl font-bold mb-6 text-gray-800">Gestión de Libros</h1>
         
@@ -72,7 +116,9 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
               </svg>
               <span className="text-red-700 text-sm">{error}</span>
             </div>
+    
           </div>
+    
         )}
         
         <div className="bg-white rounded-lg shadow p-6">
@@ -95,8 +141,9 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
                   </svg>
                 </button>
               </div>
+    
             </form>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               <button
                 className="bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-2 rounded-lg transition-colors flex items-center space-x-2"
                 onClick={() => setIsCreateModalOpen(true)}
@@ -106,25 +153,69 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
                 </svg>
                 <span>Nuevo Libro</span>
               </button>
-              <button className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2 rounded-lg transition-colors flex items-center space-x-2">
+              <button 
+                onClick={() => setIsBulkUploadOpen(true)}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2 rounded-lg transition-colors flex items-center space-x-2"
+              >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                 </svg>
                 <span>Carga Masiva</span>
               </button>
+              
+              {/* Botones para cambiar vista */}
+              <div className="flex border border-gray-300 rounded-lg">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={`px-4 py-2 flex items-center space-x-2 ${
+                    viewMode === 'grid' 
+                      ? 'bg-blue-600 text-white' 
+                      : 'bg-white text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                  </svg>
+                  <span>Grid</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('table')}
+                  className={`px-4 py-2 flex items-center space-x-2 rounded-r-lg ${
+                    viewMode === 'table' 
+                      ? 'bg-blue-600 text-white' 
+                      : 'bg-white text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                  <span>Tabla</span>
+                </button>
+              </div>
             </div>
+    
           </div>
-          
-          <BookTable 
-            books={books} 
-            loading={loading}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-          />
+
+          {viewMode === 'grid' ? (
+            <BookGrid 
+              books={books} 
+              loading={loading}
+              user={user}
+              onImageChange={handleImageChange}
+              canChangeImages={canChangeImages}
+            />
+          ) : (
+            <BookTable 
+              books={books} 
+              loading={loading}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+            />
+          )}
           
           {/* TODO: Agregar paginación aquí */}
         </div>
-        
+
         <CreateBookModal 
           isOpen={isCreateModalOpen} 
           onClose={() => setIsCreateModalOpen(false)}
@@ -136,6 +227,16 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
           onClose={handleCloseEditModal}
           book={selectedBook}
           onBookUpdated={handleBookUpdated}
+        />
+        
+        <BulkUploadBooksModal
+          isOpen={isBulkUploadOpen}
+          onClose={() => setIsBulkUploadOpen(false)}
+          onSuccess={() => {
+            alert('✅ Libros cargados exitosamente');
+            setIsBulkUploadOpen(false);
+            refetch(); // Refrescar la lista de libros
+          }}
         />
       </div>
     </div>

@@ -82,6 +82,7 @@ export interface Person {
 
 export interface User {
   id: string;
+  _id?: string;
   username: string;
   email?: string;
   role: 'superadmin' | 'admin' | 'user';
@@ -89,6 +90,9 @@ export interface User {
   tieneCuenta: boolean;
   createdAt: string;
   updatedAt: string;
+  specialPermissions?: {
+    canChangeBookImages?: boolean;
+  };
 }
 
 export interface AuthResponse {
@@ -265,6 +269,14 @@ export const authAPI = {
     return await apiRequest('/auth/create-users-by-grade', {
       method: 'POST',
       body: JSON.stringify(data),
+    });
+  },
+
+  // Actualizar permisos especiales de usuario
+  updateUserPermissions: async (userId: string, permissions: { canChangeBookImages?: boolean }) => {
+    return await apiRequest(`/users/${userId}/permissions`, {
+      method: 'PUT',
+      body: JSON.stringify(permissions),
     });
   },
 };

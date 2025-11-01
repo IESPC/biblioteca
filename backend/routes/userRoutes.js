@@ -309,4 +309,61 @@ router.put('/:id/reset-password', requireAdminRole, async (req, res) => {
   }
 });
 
+// @desc    Actualizar permisos especiales de usuario
+// @route   PUT /api/users/:id/permissions
+// @access  Private (Admin/SuperAdmin)
+router.put('/:id/permissions', requireAdminRole, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { canChangeBookImages } = req.body;
+
+    console.log(`🔐 Actualizando permisos para usuario: ${id}`);
+    console.log('🔐 Permisos solicitados:', { canChangeBookImages });
+
+    // Buscar usuario
+    const targetUser = await User.findById(id);
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado'
+      });
+    }
+
+    // No permitir modificar permisos de superadmin
+    if (targetUser.role === 'superadmin') {
+      return res.status(403).json({
+        success: false,
+        message: 'No se pueden modificar permisos de un superadmin'
+      });
+    }
+
+    // Actualizar permisos especiales
+    targetUser.specialPermissions = {
+      canChangeBookImages: Boolean(canChangeBookImages)
+    };
+
+    await targetUser.save();
+
+    console.log(`✅ Permisos actualizados para: ${targetUser.username}`);
+    
+    res.json({
+      success: true,
+      message: 'Permisos actualizados exitosamente',
+      data: {
+        userId: targetUser._id,
+        username: targetUser.username,
+        specialPermissions: targetUser.specialPermissions
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error al actualizar permisos:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error interno del servidor',
+      error: error.message
+    });
+  }
+});
+
 module.exports = router;

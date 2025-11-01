@@ -2,12 +2,22 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/user');
 const Person = require('../models/person');
+const Log = require('../models/Log');
 
 // Función para generar el token
 const generateToken = (id) => {
     return jwt.sign({ id }, process.env.JWT_SECRET, {
         expiresIn: '24h', // Expira en 24 horas
     });
+};
+
+// Función para registrar logs
+const registrarLog = async (datos) => {
+    try {
+        await Log.crear(datos);
+    } catch (error) {
+        console.error('Error al registrar log:', error);
+    }
 };
 
 // @desc    Registrar un nuevo usuario (solo para admin/superadmin)
@@ -131,6 +141,18 @@ const loginUser = async (req, res) => {
         console.log('👤 LOGIN - User found:', user ? 'YES' : 'NO');
         if (!user) {
             console.log('❌ LOGIN - User not found');
+            // Registrar log de intento fallido
+            await registrarLog({
+                tipo: 'SECURITY',
+                categoria: 'AUTH',
+                accion: 'LOGIN_FAILED',
+                descripcion: `Intento de login fallido: usuario "${username}" no existe`,
+                usuarioNombre: username,
+                ip: req.ip,
+                userAgent: req.get('User-Agent'),
+                datos: { reason: 'user_not_found', username: username }
+            });
+            
             return res.status(401).json({ 
                 success: false,
                 message: 'Credenciales inválidas' 
@@ -148,6 +170,18 @@ const loginUser = async (req, res) => {
         // Verificar que el usuario esté activo
         if (!user.isActive) {
             console.log('❌ LOGIN - User not active');
+            await registrarLog({
+                tipo: 'SECURITY',
+                categoria: 'AUTH',
+                accion: 'LOGIN_FAILED',
+                descripcion: `Intento de login fallido: usuario "${username}" está inactivo`,
+                usuario: user._id,
+                usuarioNombre: user.username,
+                ip: req.ip,
+                userAgent: req.get('User-Agent'),
+                datos: { reason: 'user_inactive', username: username }
+            });
+            
             return res.status(401).json({ 
                 success: false,
                 message: 'Usuario desactivado' 
@@ -157,6 +191,18 @@ const loginUser = async (req, res) => {
         // Verificar que la persona asociada esté activa
         if (!user.personRef || user.personRef.estado === 'Vetado') {
             console.log('❌ LOGIN - Person not active or vetoed');
+            await registrarLog({
+                tipo: 'SECURITY',
+                categoria: 'AUTH',
+                accion: 'LOGIN_FAILED',
+                descripcion: `Intento de login fallido: persona asociada está vetada o no existe`,
+                usuario: user._id,
+                usuarioNombre: user.username,
+                ip: req.ip,
+                userAgent: req.get('User-Agent'),
+                datos: { reason: 'person_vetoed', username: username }
+            });
+            
             return res.status(401).json({ 
                 success: false,
                 message: 'Acceso denegado' 
@@ -179,6 +225,24 @@ const loginUser = async (req, res) => {
             }
             await user.save();
 
+            // Registrar log de login exitoso
+            await registrarLog({
+                tipo: 'INFO',
+                categoria: 'AUTH',
+                accion: 'LOGIN_SUCCESS',
+                descripcion: `Login exitoso: ${user.username} (${user.role})`,
+                usuario: user._id,
+                usuarioNombre: user.username,
+                ip: req.ip,
+                userAgent: req.get('User-Agent'),
+                datos: { 
+                    role: user.role,
+                    isFirstLogin: isFirstLogin,
+                    mustChangePassword: mustChange,
+                    personId: user.personRef?._id
+                }
+            });
+
             console.log('✅ LOGIN - Success, generating response...');
             res.json({
                 success: true,
@@ -188,17 +252,33 @@ const loginUser = async (req, res) => {
                 isFirstLogin: isFirstLogin,
                 user: {
                     id: user._id,
+                    _id: user._id,
                     name: user.personRef.getNombreCompleto(),
                     email: user.username + '@biblioteca.edu', // Email ficticio basado en username
                     role: user.role,
                     tipoPersona: user.tipoPersona,
                     username: user.username,
+                    specialPermissions: user.specialPermissions || { canChangeBookImages: false },
                     personInfo: user.personRef.getBasicInfo()
                 },
                 person: user.personRef.getDetailedInfo()
             });
         } else {
             console.log('❌ LOGIN - Incorrect password');
+            
+            // Registrar log de contraseña incorrecta
+            await registrarLog({
+                tipo: 'SECURITY',
+                categoria: 'AUTH',
+                accion: 'LOGIN_FAILED',
+                descripcion: `Intento de login fallido: contraseña incorrecta para usuario "${username}"`,
+                usuario: user._id,
+                usuarioNombre: user.username,
+                ip: req.ip,
+                userAgent: req.get('User-Agent'),
+                datos: { reason: 'wrong_password', username: username }
+            });
+            
             res.status(401).json({ 
                 success: false,
                 message: 'Credenciales inválidas' 
@@ -781,15 +861,44 @@ const getMe = async (req, res) => {
             .populate('personRef')
             .select('-password');
 
+        // Preparar datos de respuesta
+        const userData = user.getUserInfo();
+        
+        // Si no tiene persona asociada (como el superadmin master), proporcionar datos básicos
+        let personData = null;
+        if (user.personRef) {
+            personData = await user.personRef.getDetailedInfo();
+        } else if (user.isMasterSuperAdmin) {
+            // Para superadmin master sin persona, crear datos básicos
+            personData = {
+                _id: null,
+                nombreCompleto: 'Super Administrador Master',
+                nombre1: 'Super',
+                nombre2: 'Admin',
+                apellido1: 'Master',
+                apellido2: '',
+                username: user.username,
+                role: user.role,
+                tipo: 'SYSTEM',
+                doc: 'N/A',
+                grado: 'N/A',
+                telefono: 'N/A',
+                email: process.env.SUPERADMIN_EMAIL || 'admin@sistema.com',
+                direccion: 'N/A',
+                isMasterSuperAdmin: true
+            };
+        }
+
         res.status(200).json({
             success: true,
             data: {
-                user: user.getUserInfo(),
-                person: user.personRef ? user.personRef.getDetailedInfo() : null
+                user: userData,
+                person: personData
             }
         });
 
     } catch (error) {
+        console.error('Error en getMe:', error);
         res.status(500).json({
             success: false,
             message: 'Error al obtener información del usuario',

@@ -3,6 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const { processBookCover } = require('../middlewares/imageProcessor');
+const { protect } = require('../middlewares/authMiddleware');
 const {
     getBooks,
     getBookById,
@@ -17,6 +18,51 @@ const {
     bulkUploadBooks,
     getBooksStats
 } = require('../controllers/bookBulkController');
+
+// Middleware para verificar permisos de cambio de imágenes
+const canChangeBookImages = async (req, res, next) => {
+    try {
+        console.log('🔐 Verificando permisos para cambiar imagen de libro...');
+        console.log('🔐 Usuario:', req.user.username, 'Role:', req.user.role);
+        
+        // Admin y superadmin siempre pueden cambiar imágenes
+        if (req.user.role === 'admin' || req.user.role === 'superadmin') {
+            console.log('✅ Permiso concedido: Admin/Superadmin');
+            return next();
+        }
+        
+        // Usuarios normales necesitan permiso especial
+        if (req.user.role === 'user') {
+            const hasPermission = req.user.specialPermissions?.canChangeBookImages === true;
+            console.log('🔍 Usuario normal - ¿tiene permiso specialPermissions?.canChangeBookImages?:', hasPermission);
+            
+            if (hasPermission) {
+                console.log('✅ Permiso concedido: Usuario con permiso especial');
+                return next();
+            } else {
+                console.log('❌ Permiso denegado: Usuario sin permiso especial');
+                return res.status(403).json({
+                    success: false,
+                    message: 'No tienes permisos para cambiar imágenes de libros'
+                });
+            }
+        }
+        
+        // Cualquier otro rol no puede cambiar imágenes
+        console.log('❌ Permiso denegado: Rol no autorizado');
+        return res.status(403).json({
+            success: false,
+            message: 'No tienes permisos para cambiar imágenes de libros'
+        });
+        
+    } catch (error) {
+        console.error('❌ Error en middleware de permisos:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Error al verificar permisos'
+        });
+    }
+};
 
 // Configurar multer para imágenes en memoria
 const upload = multer({
@@ -61,7 +107,7 @@ const uploadExcel = multer({
 });
 
 // Middleware de autenticación
-const { protect, roleRequired } = require('../middlewares/authMiddleware');
+const { roleRequired } = require('../middlewares/authMiddleware');
 
 // @desc    Búsqueda avanzada de libros
 // @route   GET /api/books/search
@@ -107,6 +153,12 @@ router.put('/:id', upload.single('coverImage'), processBookCover, updateBook);
 // @route   DELETE /api/books/:id
 // @access  Private
 router.delete('/:id', deleteBook);
+
+// @desc    Actualizar portada de un libro
+// @route   PUT /api/books/:id/cover
+// @body    coverImage (file)
+// @access  Private (con permisos especiales)
+router.put('/:id/cover', protect, canChangeBookImages, upload.single('coverImage'), processBookCover, updateBook);
 
 // @desc    Carga masiva de libros desde Excel
 // @route   POST /api/books/upload-excel
