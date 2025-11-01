@@ -1,100 +1,157 @@
 import React, { useState, useEffect } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useUserData } from '../hooks/useUserData';
 import ChangePasswordModal from './ChangePasswordModal';
 import type { User, Person } from '../api/auth';
 
 interface NavbarProps {
   className?: string;
-  user?: User | null;
-  person?: Person | null;
-  setUser?: Dispatch<SetStateAction<User | null>>;
-  setPerson?: Dispatch<SetStateAction<Person | null>>;
 }
 
-const Navbar: React.FC<NavbarProps> = ({ 
-  className = '', 
-  user: propsUser, 
-  person: propsPerson, 
-  setUser: propsSetUser, 
-  setPerson: propsSetPerson 
-}) => {
+const Navbar: React.FC<NavbarProps> = ({ className = '' }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
-  const [localUser, setLocalUser] = useState<User | null>(null);
-  const [localPerson, setLocalPerson] = useState<Person | null>(null);
   const location = useLocation();
-
-  // Cargar usuario desde localStorage si no viene por props
-  useEffect(() => {
-    if (!propsUser) {
-      const savedUser = localStorage.getItem('user');
-      const savedPerson = localStorage.getItem('person');
-      if (savedUser) setLocalUser(JSON.parse(savedUser));
-      if (savedPerson) setLocalPerson(JSON.parse(savedPerson));
-    }
-  }, [propsUser]);
-
-  // Determinar qué user y person usar
-  const user = propsUser || localUser;
-  const person = propsPerson || localPerson;
+  const navigate = useNavigate();
   
-  // Determinar qué setters usar - asegurar que nunca sean undefined
-  const effectiveSetUser = propsSetUser ?? setLocalUser;
-  const effectiveSetPerson = propsSetPerson ?? setLocalPerson;
+  // Usar el hook useUserData para obtener la información del usuario
+  const { user, person, refreshUserData } = useUserData();
   
   // Hook de autenticación
-  const { logout } = useAuth({ 
-    setUser: effectiveSetUser, 
-    setPerson: effectiveSetPerson 
-  });
+  const { logout } = useAuth({});
 
+  // Función para obtener el nombre a mostrar
+  const getDisplayName = () => {
+    if (!user) return 'Usuario';
+    
+    // Si tenemos la información de la persona, usamos sus datos
+    if (person) {
+      // Usamos nombre1 y apellido1 que son los campos estándar
+      const nombre = person.nombre1 || '';
+      const apellido = person.apellido1 || '';
+      
+      // Si tiene al menos un nombre o apellido, lo mostramos
+      if (nombre || apellido) {
+        return `${nombre} ${apellido}`.trim();
+      }
+    }
+    
+    // Si no hay información de persona o no tiene nombre/apellido, usamos el username
+    return user.username || 'Usuario';
+  };
+
+  // Función para verificar si es superadmin master
+  const isSuperAdminMaster = () => {
+    if (!user) return false;
+    return user.role === 'superadmin' && (user.isMasterSuperAdmin === true || (user as any).isMasterSuperAdmin === true);
+  };
+
+  // Función para formatear el rol del usuario
+  const formatRole = (role: string | undefined) => {
+    if (!role) return '';
+    
+    // Si es superadmin master, mostrar título especial
+    if (role === 'superadmin' && isSuperAdminMaster()) {
+      return '👑 Super Admin Master';
+    }
+    
+    switch(role.toLowerCase()) {
+      case 'admin':
+        return 'Bibliotecario';
+      case 'superadmin':
+        return 'Super Administrador';
+      case 'user':
+        return 'Usuario';
+      default:
+        return role.charAt(0).toUpperCase() + role.slice(1);
+    }
+  };
+
+  // Función para obtener las iniciales del usuario
+  const getInitials = () => {
+    if (!user) return 'U';
+    
+    // Si es superadmin master, mostrar corona
+    if (user.role === 'superadmin' && isSuperAdminMaster()) {
+      return '👑';
+    }
+    
+    // Si tenemos información de la persona, usamos sus iniciales
+    if (person) {
+      const firstLetter = person.nombre1?.[0] || '';
+      const secondLetter = person.apellido1?.[0] || '';
+      
+      if (firstLetter || secondLetter) {
+        return `${firstLetter}${secondLetter}`.toUpperCase();
+      }
+    }
+    
+    // Si no hay información de persona, usamos la primera letra del username
+    return user.username?.[0]?.toUpperCase() || 'U';
+  };
+  
   // Cerrar menús al hacer clic fuera
   useEffect(() => {
-    const handleClickOutside = () => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      // No cerrar si se hizo clic en el menú de usuario o en sus hijos
+      if (target.closest('#user-menu') || target.closest('#user-menu-dropdown') || target.closest('#user-menu-dropdown *')) {
+        return;
+      }
       setIsUserMenuOpen(false);
+      setIsMenuOpen(false);
     };
 
-    if (isUserMenuOpen) {
-      document.addEventListener('click', handleClickOutside);
-      return () => document.removeEventListener('click', handleClickOutside);
-    }
-  }, [isUserMenuOpen]);
-
-  const handleLogout = () => {
-    logout(); // Usar el hook que maneja todo correctamente
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isUserMenuOpen, isMenuOpen]);
+  
+  // Manejar clic en los elementos del menú
+  const handleMenuItemClick = (action: () => void) => {
+    action();
+    setIsUserMenuOpen(false);
   };
 
   // Configuración de menús por rol - Mejorado para SuperAdmin
   const getMenuItems = () => {
     if (!user) return [];
 
+    const commonItems = [];
+    
+    // Elementos comunes para admin
+    if (user.role === 'admin') {
+      commonItems.push(
+        { path: '/admin/usuarios', label: 'Usuarios' },
+        { path: '/admin/personas', label: 'Gestión de Personas' },
+        { path: '/admin/libros', label: 'Libros' },
+        { path: '/loans', label: 'Préstamos' },
+        { path: '/superadmin/reportes', label: 'Reportes' }
+      );
+    }
+
+    // Elementos específicos por rol
     switch (user.role) {
       case 'superadmin':
         return [
-          { path: '/dashboard/superadmin', label: 'Dashboard', icon: '📊', exact: true },
-          { path: '/superadmin/usuarios', label: 'Usuarios & Roles', icon: '👥' },
-          { path: '/superadmin/personas', label: 'Personas', icon: '👤' },
-          { path: '/adminbooks', label: 'Libros', icon: '📚' },
-          { path: '/loans', label: 'Préstamos', icon: '📖' },
-          { path: '/attendance', label: 'Asistencia', icon: '📝' },
-          { path: '/superadmin/espacios', label: 'Espacios', icon: '🏢' },
-          { path: '/superadmin/reportes', label: 'Reportes', icon: '📈' },
-          { path: '/superadmin/config', label: 'Sistema', icon: '⚙️' }
+          { path: '/dashboard/superadmin', label: 'Dashboard' },
+          { path: '/superadmin/usuarios', label: 'Usuarios' },
+          { path: '/admin/personas', label: 'Personas' },
+          { path: '/admin/libros', label: 'Libros' },
+          { path: '/loans', label: 'Préstamos' },
+          { path: '/admin/logs', label: 'Registros del Sistema' },
+          { path: '/superadmin/sesiones', label: 'Sesiones Activas' },
+          { path: '/superadmin/reportes', label: 'Reportes' },
+          { path: '/superadmin/config', label: 'Configuración' },
         ];
-
       case 'admin':
         return [
-          { path: '/dashboard/admin', label: 'Dashboard', icon: '🏠', exact: true },
-          { path: '/admin/usuarios', label: 'Usuarios', icon: '👥' },
-          { path: '/admin/personas', label: 'Personas', icon: '👤' },
-          { path: '/adminbooks', label: 'Libros', icon: '📚' },
-          { path: '/loans', label: 'Préstamos', icon: '📖' },
-          { path: '/attendance', label: 'Asistencia', icon: '📝' },
-          { path: '/admin/espacios', label: 'Espacios', icon: '🏢' },
-          { path: '/admin/reportes', label: 'Reportes', icon: '📊' }
+          { path: '/dashboard/admin', label: 'Inicio' },
+          ...commonItems,
         ];
 
       case 'user':
@@ -160,254 +217,208 @@ const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-    <nav className={`bg-white shadow-lg border-b border-gray-200 sticky top-0 z-40 ${className}`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          {/* Logo y rol */}
-          <div className="flex items-center space-x-3">
-            <Link to={menuItems[0]?.path || '/dashboard'} className="flex items-center space-x-2">
-              <span className="text-2xl">📚</span>
-              <div className="flex flex-col">
-                <span className="text-lg sm:text-xl font-bold text-gray-900">Biblioteca</span>
-                <span className="text-xs text-gray-500 hidden sm:block">IE San Pedro Claver</span>
-              </div>
-            </Link>
-            
-            {/* Badge de rol */}
-            <div className="hidden sm:block">
-              {user.role === 'superadmin' && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                  🔑 SuperAdmin
-                </span>
-              )}
-              {user.role === 'admin' && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                  👨‍💼 Admin
-                </span>
-              )}
-              {user.role === 'user' && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                  👤 Usuario
-                </span>
-              )}
+      <nav className={`bg-white shadow-lg border-b border-gray-200 sticky top-0 z-40 ${className}`}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            {/* Logo */}
+            <div className="flex-shrink-0 flex items-center">
+              <Link to="/" className="flex items-center">
+                <span className="text-2xl">📚</span>
+                <span className="ml-2 text-xl font-bold">Biblioteca</span>
+              </Link>
             </div>
-          </div>
 
-          {/* Menú desktop - Scrollable horizontalmente en tablets */}
-          <div className="hidden md:flex items-center space-x-1 overflow-x-auto max-w-2xl">
-            <div className="flex items-center space-x-1 min-w-max">
-              {menuItems.map((item) => (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`flex items-center space-x-1 px-2 lg:px-3 py-2 rounded-md text-sm font-medium transition-all duration-200 whitespace-nowrap ${
-                    isItemActive(item)
-                      ? 'bg-blue-100 text-blue-700 shadow-sm'
-                      : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
-                  }`}
-                >
-                  <span className="text-base">{item.icon}</span>
-                  <span className="hidden lg:inline">{item.label}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Información del usuario y controles */}
-          <div className="flex items-center space-x-2 sm:space-x-4">
-            {/* Información del usuario - Desktop */}
-            <div className="hidden lg:flex items-center space-x-3">
-              <div className="text-right">
-                <div className="text-sm font-medium text-gray-900">
-                  {person ? `${person.nombre1} ${person.apellido1}` : user.username}
-                </div>
-                <div className="text-xs text-gray-500 capitalize">{user.role}</div>
+            {/* Menú principal */}
+            <div className="hidden md:block">
+              <div className="ml-10 flex items-baseline space-x-4">
+                {menuItems.map((item) => (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    className={`px-3 py-2 rounded-md text-sm font-medium ${
+                      isItemActive(item) 
+                        ? 'bg-blue-100 text-blue-700' 
+                        : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
               </div>
-              
-              {/* Avatar */}
-              <div className="relative">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsUserMenuOpen(!isUserMenuOpen);
-                  }}
-                  className="flex items-center p-1 rounded-full bg-gray-100 hover:bg-gray-200 transition-colors"
-                >
-                  <div className="h-8 w-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-medium text-sm">
-                    {(person?.nombre1?.charAt(0) || user.username?.charAt(0) || 'U').toUpperCase()}
+            </div>
+
+            {/* Menú de usuario */}
+            <div className="hidden md:block">
+              <div className="ml-4 flex items-center md:ml-6">
+                <div className="ml-3 relative">
+                  <div>
+                    <button
+                      type="button"
+                      className="max-w-xs bg-white flex items-center text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                      id="user-menu"
+                      aria-expanded="false"
+                      aria-haspopup="true"
+                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                    >
+                      <span className="sr-only">Abrir menú de usuario</span>
+                      <div className="h-8 w-8 rounded-full flex items-center justify-center text-white font-bold" 
+                       style={{ 
+                         backgroundColor: isSuperAdminMaster() ? '#f59e0b' : '#3b82f6',
+                         border: isSuperAdminMaster() ? '2px solid #fbbf24' : 'none'
+                       }}>
+                        {getInitials()}
+                      </div>
+                      <div className="ml-2 text-left">
+                        <div className="text-sm font-medium text-gray-700">{getDisplayName()}</div>
+                        <div className="text-xs text-gray-500">{formatRole(user?.role)}</div>
+                      </div>
+                    </button>
                   </div>
-                </button>
 
-                {/* Dropdown del usuario */}
-                {isUserMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-50">
-                    <div className="py-1">
+                  {isUserMenuOpen && (
+                    <div 
+                      id="user-menu-dropdown"
+                      className="origin-top-right absolute right-0 mt-2 w-48 rounded-md shadow-lg py-1 bg-white ring-1 ring-black ring-opacity-5 focus:outline-none z-50" 
+                      role="menu" 
+                      aria-orientation="vertical" 
+                      aria-labelledby="user-menu"
+                      onClick={(e) => e.stopPropagation()} // Prevenir que el clic se propague al documento
+                    >
                       <Link
                         to="/perfil"
-                        onClick={() => setIsUserMenuOpen(false)}
                         className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                        role="menuitem"
+                        onClick={(e) => handleMenuItemClick(() => {})}
                       >
                         👤 Mi Perfil
                       </Link>
-                      {user.role === 'superadmin' && (
-                        <Link
-                          to="/configuracion"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                        >
-                          ⚙️ Configuración
-                        </Link>
-                      )}
                       <button
-                        onClick={() => {
-                          setIsChangePasswordModalOpen(true);
-                          setIsUserMenuOpen(false);
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMenuItemClick(() => setIsChangePasswordModalOpen(true));
                         }}
-                        className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                        className="w-full text-left block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                        role="menuitem"
                       >
                         🔑 Cambiar Contraseña
                       </button>
-                      <hr className="my-1" />
                       <button
-                        onClick={handleLogout}
-                        className="block w-full text-left px-4 py-2 text-sm text-red-700 hover:bg-red-50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMenuItemClick(logout);
+                        }}
+                        className="w-full text-left block px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                        role="menuitem"
                       >
                         🚪 Cerrar Sesión
                       </button>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Botón de logout compacto para tablets */}
-            <button
-              onClick={handleLogout}
-              className="hidden md:block lg:hidden bg-red-600 hover:bg-red-700 text-white p-2 rounded-md transition-colors"
-              title="Cerrar Sesión"
-            >
-              🚪
-            </button>
-
-            {/* Botón del menú móvil */}
-            <button
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="md:hidden p-2 rounded-md text-gray-700 hover:bg-gray-100 transition-colors"
-            >
-              <svg
-                className="h-6 w-6"
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
+            {/* Botón de menú móvil */}
+            <div className="-mr-2 flex md:hidden">
+              <button
+                type="button"
+                className="bg-white p-1 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                aria-expanded="false"
+                onClick={() => setIsMenuOpen(!isMenuOpen)}
               >
+                <span className="sr-only">Abrir menú principal</span>
                 {isMenuOpen ? (
-                  <path d="M6 18L18 6M6 6l12 12" />
+                  <svg className="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
                 ) : (
-                  <path d="M4 6h16M4 12h16M4 18h16" />
+                  <svg className="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
                 )}
-              </svg>
-            </button>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Menú móvil mejorado */}
+        {/* Menú móvil */}
         {isMenuOpen && (
-          <div className="md:hidden border-t border-gray-200 bg-white">
-            {/* Información del usuario en móvil */}
-            <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
-              <div className="flex items-center space-x-3">
-                <div className="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-medium">
-                  {(person?.nombre1?.[0]?.toUpperCase() || user.username?.[0]?.toUpperCase() || 'U').toUpperCase()}
-                </div>
-                <div className="flex-1">
-                  <div className="text-sm font-medium text-gray-900">
-                    {person ? `${person.nombre1} ${person.apellido1}` : user.username}
-                  </div>
-                  <div className="text-xs text-gray-500 capitalize flex items-center space-x-1">
-                    <span>{user.role}</span>
-                    {user.role === 'superadmin' && <span>🔑</span>}
-                    {user.role === 'admin' && <span>👨‍💼</span>}
-                    {user.role === 'user' && <span>👤</span>}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Items del menú */}
-            <div className="px-2 pt-2 pb-3 space-y-1">
+          <div className="md:hidden">
+            <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
               {menuItems.map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
-                  onClick={() => setIsMenuOpen(false)}
-                  className={`flex items-center space-x-3 px-3 py-3 rounded-md text-base font-medium transition-colors ${
+                  className={`block px-3 py-2 rounded-md text-base font-medium ${
                     isItemActive(item)
-                      ? 'bg-blue-100 text-blue-700 border-l-4 border-blue-500'
+                      ? 'bg-blue-100 text-blue-700'
                       : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
                   }`}
+                  onClick={() => setIsMenuOpen(false)}
                 >
-                  <span className="text-lg">{item.icon}</span>
-                  <span>{item.label}</span>
+                  {item.label}
                 </Link>
               ))}
             </div>
-
-            {/* Acciones del usuario en móvil */}
-            <div className="px-2 pt-2 pb-3 border-t border-gray-200 space-y-1">
-              <Link
-                to="/perfil"
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center space-x-3 px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-              >
-                <span className="text-lg">👤</span>
-                <span>Mi Perfil</span>
-              </Link>
-              {user.role === 'superadmin' && (
+            <div className="pt-4 pb-3 border-t border-gray-200">
+              <div className="flex items-center px-5">
+                <div className="flex-shrink-0">
+                  <div className="h-10 w-10 rounded-full flex items-center justify-center text-white font-bold"
+                       style={{ 
+                         backgroundColor: isSuperAdminMaster() ? '#f59e0b' : '#3b82f6',
+                         border: isSuperAdminMaster() ? '2px solid #fbbf24' : 'none'
+                       }}>
+                    {getInitials()}
+                  </div>
+                </div>
+                <div className="ml-3">
+                  <div className="text-base font-medium text-gray-800">{getDisplayName()}</div>
+                  <div className="text-sm font-medium text-gray-500">{user?.email}</div>
+                </div>
+              </div>
+              <div className="mt-3 px-2 space-y-1">
                 <Link
-                  to="/configuracion"
+                  to="/perfil"
+                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
                   onClick={() => setIsMenuOpen(false)}
-                  className="flex items-center space-x-3 px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
                 >
-                  <span className="text-lg">⚙️</span>
-                  <span>Configuración</span>
+                  👤 Mi Perfil
                 </Link>
-              )}
-              <button
-                onClick={() => {
-                  setIsChangePasswordModalOpen(true);
-                  setIsMenuOpen(false);
-                }}
-                className="flex items-center space-x-3 w-full px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100"
-              >
-                <span className="text-lg">🔑</span>
-                <span>Cambiar Contraseña</span>
-              </button>
-              <button
-                onClick={handleLogout}
-                className="flex items-center space-x-3 w-full px-3 py-3 rounded-md text-base font-medium text-red-700 hover:bg-red-50"
-              >
-                <span className="text-lg">🚪</span>
-                <span>Cerrar Sesión</span>
-              </button>
+                <button
+                  onClick={() => {
+                    setIsChangePasswordModalOpen(true);
+                    setIsMenuOpen(false);
+                  }}
+                  className="w-full text-left block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
+                >
+                  🔑 Cambiar Contraseña
+                </button>
+                <button
+                  onClick={logout}
+                  className="w-full text-left block px-3 py-2 rounded-md text-base font-medium text-red-600 hover:bg-red-50"
+                >
+                  🚪 Cerrar Sesión
+                </button>
+              </div>
             </div>
           </div>
         )}
-      </div>
-    </nav>
-    
-    {/* Modal de cambio de contraseña */}
-    {user && (
-      <ChangePasswordModal
-        isOpen={isChangePasswordModalOpen}
-        onClose={() => setIsChangePasswordModalOpen(false)}
-        username={user.username}
-      />
-    )}
+      </nav>
+
+      {/* Modal de cambio de contraseña */}
+      {user && (
+        <ChangePasswordModal
+          isOpen={isChangePasswordModalOpen}
+          onClose={() => setIsChangePasswordModalOpen(false)}
+          username={user.username}
+        />
+      )}
     </>
   );
 };
 
-export default Navbar;
+const NavbarWithRouter = (props: NavbarProps) => {
+  return <Navbar {...props} />;
+};
+
+export default NavbarWithRouter;

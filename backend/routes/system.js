@@ -14,6 +14,11 @@ router.get('/backup', systemController.createBackup);
 router.get('/logs', systemController.getLogs);
 router.get('/logs/stats', systemController.getLogStats);
 
+// Sesiones
+router.get('/sessions', systemController.getActiveSessions);
+router.get('/sessions/stats', systemController.getSessionStats);
+router.post('/sessions/:sessionId/terminate', systemController.terminateSession);
+
 // Configuración
 router.get('/config', systemController.getConfig);
 router.put('/config', systemController.updateConfig);

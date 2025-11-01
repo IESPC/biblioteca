@@ -125,9 +125,10 @@ BookSchema.methods.getAvailabilityInfo = async function() {
     const Book = mongoose.model('Book');
     const Loan = mongoose.model('Loan');
     
-    // Encontrar TODAS las copias con el mismo ISBN
+    // Encontrar TODAS las copias con el mismo ISBN Y MISMO GRADO (libros educativos)
     const allCopies = await Book.find({ 
         isbn: this.isbn, 
+        grado: this.grado,  // Filtrar también por grado
         isActive: true 
     }).select('_id');
     

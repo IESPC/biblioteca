@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import Navbar from '../components/Navbar';
 import { getPersons } from '../api/persons';
 import CreatePersonModal from '../components/CreatePersonModal';
 import PersonsTable from '../components/PersonsTable';
@@ -41,12 +40,28 @@ const PersonManagementPage: React.FC = () => {
   const loadPersons = async () => {
     try {
       setLoading(true);
+      console.log('Obteniendo token del localStorage...');
+      const token = localStorage.getItem('token');
+      console.log('Token encontrado:', token ? 'Sí' : 'No');
+      
+      console.log('Solicitando personas...');
       const response = await getPersons();
-      if (response.success) {
+      console.log('Respuesta de la API:', response);
+      
+      if (response && response.success) {
+        console.log('Personas cargadas:', response.data?.length || 0);
         setPersons(response.data || []);
+      } else {
+        console.error('Error en la respuesta:', response?.message || 'Respuesta no exitosa');
       }
-    } catch (error) {
-      console.error('Error al cargar personas:', error);
+    } catch (error: any) {
+      console.error('Error al cargar personas:', {
+        message: error.message,
+        stack: error.stack,
+        response: error.response
+      });
+      // Mostrar mensaje de error al usuario
+      alert(`Error al cargar personas: ${error.message}`);
     } finally {
       setLoading(false);
     }
@@ -118,8 +133,7 @@ const PersonManagementPage: React.FC = () => {
   const { currentPersons, totalPages, totalFiltered } = getFilteredAndPaginatedPersons();
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar user={user} person={person} setUser={setUser} setPerson={setPerson} />
+    <>
       <div className="max-w-7xl mx-auto py-8 px-4">
         <div className="space-y-6">
           {/* Header */}
@@ -328,7 +342,7 @@ const PersonManagementPage: React.FC = () => {
           />
         </div>
       </div>
-    </div>
+    </>
   );
 };
 

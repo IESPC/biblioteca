@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import Navbar from '../components/Navbar';
 import type { User, Person } from '../api/auth';
 
 interface AttendancePageProps {
@@ -606,8 +605,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
   };
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <Navbar user={user} person={person} setUser={setUser} setPerson={setPerson} />
+    <div>
       
       <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="mb-6">

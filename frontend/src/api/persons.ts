@@ -6,6 +6,9 @@ const API_BASE_URL = 'http://localhost:5000/api';
 const apiRequest = async <T>(endpoint: string, options: RequestInit = {}): Promise<T> => {
   const token = localStorage.getItem('token');
   
+  console.log('[API Request] Endpoint:', endpoint);
+  console.log('[API Request] Token available:', !!token);
+  
   const config: RequestInit = {
     headers: {
       'Content-Type': 'application/json',
@@ -15,14 +18,37 @@ const apiRequest = async <T>(endpoint: string, options: RequestInit = {}): Promi
     ...options,
   };
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
-  
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({ message: 'Error de red' }));
-    throw new Error(errorData.message || `HTTP ${response.status}`);
-  }
+  console.log('[API Request] Sending request with config:', {
+    method: config.method || 'GET',
+    headers: config.headers,
+    body: config.body ? JSON.parse(config.body as string) : undefined
+  });
 
-  return response.json();
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
+    
+    console.log('[API Response] Status:', response.status, response.statusText);
+    
+    if (!response.ok) {
+      let errorData;
+      try {
+        errorData = await response.json();
+        console.error('[API Error] Server response:', errorData);
+      } catch (e) {
+        const text = await response.text();
+        console.error('[API Error] Failed to parse error response:', text);
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    console.log('[API Response] Success:', data);
+    return data;
+  } catch (error) {
+    console.error('[API Request Failed]', error);
+    throw error;
+  }
 };
 
 // Obtener personas sin cuenta de usuario
@@ -42,23 +68,34 @@ export const getPersonsWithoutAccount = async (search?: string): Promise<ApiResp
 
 // Obtener todas las personas (sin límite para carga inicial, limit=500 para búsquedas)
 export const getPersons = async (search?: string): Promise<ApiResponse<Person[]>> => {
-  const params = new URLSearchParams();
-  
-  if (search && search.trim()) {
-    // Solo limitar cuando hay búsqueda para evitar sobrecargar el backend
-    params.append('limit', '500');
+  try {
+    console.log('[getPersons] Iniciando solicitud...');
+    const params = new URLSearchParams();
+    
+    if (search && search.trim()) {
+      // Solo limitar cuando hay búsqueda para evitar sobrecargar el backend
+      params.append('limit', '500');
+      params.append('search', search.trim());
+    }
+
+    const queryString = params.toString();
+    const endpoint = queryString ? `/persons?${queryString}` : '/persons';
+    
+    console.log('[getPersons] Endpoint:', endpoint);
+    console.log('[getPersons] Token:', localStorage.getItem('token')?.substring(0, 20) + '...');
+    
+    const response = await apiRequest<ApiResponse<Person[]>>(endpoint);
+    
+    console.log('[getPersons] Respuesta recibida:', {
+      success: response.success,
+      dataLength: response.data?.length || 0
+    });
+    
+    return response;
+  } catch (error) {
+    console.error('[getPersons] Error en la solicitud:', error);
+    throw error;
   }
-  // Si no hay search, no añadir limit para cargar todas las personas
-  
-  if (search && search.trim()) {
-    params.append('search', search.trim());
-  }
-  
-  const queryString = params.toString();
-  const endpoint = `/persons?${queryString}`;
-  // Debug: mostrar en consola la URL que se va a llamar
-  try { console.log('[api/persons] GET', endpoint); } catch { /* ignore logging errors */ }
-  return apiRequest<ApiResponse<Person[]>>(endpoint);
 };
 
 // Obtener una persona específica

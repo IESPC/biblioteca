@@ -7,9 +7,10 @@ import CredencialesGeneradasModal from './CredencialesGeneradasModal';
 interface CreateUsersByGradeDashboardModalProps {
   isOpen: boolean;
   onClose: () => void;
+  currentUserRole: 'superadmin' | 'admin';
 }
 
-const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModalProps> = ({ isOpen, onClose }) => {
+const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModalProps> = ({ isOpen, onClose, currentUserRole }) => {
   const [grado, setGrado] = useState<string>('');
   const [grupo, setGrupo] = useState<string>('');
   const [tipoPersona] = useState<'Estudiante'>('Estudiante'); // Fijado como Estudiante
@@ -96,7 +97,8 @@ const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModa
       const requestData = {
         grado,
         tipoPersona: 'Estudiante', // Enviar explícitamente como Estudiante
-        grupo: grupo || undefined // Solo enviar grupo si está especificado
+        grupo: grupo || undefined, // Solo enviar grupo si está especificado
+        role: currentUserRole === 'superadmin' ? 'user' : 'user' // Admin solo puede crear users, SuperAdmin también crea users
       };
 
       console.log('🔄 [FRONTEND DEBUG] Enviando datos:', requestData);
@@ -177,7 +179,8 @@ const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModa
       !('deletedAt' in p && p.deletedAt) &&
       p.tipoPersona === 'Estudiante'
     );
-    const grados = [...new Set(activePersons.map(p => p.grado).filter(g => g && g.trim() !== ''))];
+    const gradosSet = new Set(activePersons.map(p => p.grado).filter(g => g && g.trim() !== ''));
+    const grados = Array.from(gradosSet);
     return grados.sort();
   };
 
@@ -188,7 +191,8 @@ const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModa
       p.tipoPersona === 'Estudiante' &&
       p.grado === grado
     );
-    const grupos = [...new Set(activePersons.map(p => p.grupo).filter(g => g && g.trim() !== ''))];
+    const gruposSet = new Set(activePersons.map(p => p.grupo).filter(g => g && g.trim() !== ''));
+    const grupos = Array.from(gruposSet);
     return grupos.sort();
   };
 
@@ -269,6 +273,9 @@ const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModa
               </div>
               <div className="text-sm text-blue-700">
                 • Se crearán usuarios con username = documento y contraseña = documento
+              </div>
+              <div className="text-sm text-blue-700">
+                • Todos los usuarios creados tendrán rol: <strong>usuario</strong>
               </div>
             </div>
           )}

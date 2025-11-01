@@ -12,9 +12,8 @@ const initialForm: Partial<Omit<Book, '_id' | 'createdAt' | 'updatedAt' | 'isAct
   title: '',
   author: '',
   isbn: '',
-  genre: '',
+  genre: [] as string[],
   publishedYear: new Date().getFullYear(),
-  location: '',
   description: '',
   language: 'es', // Cambiar a código ISO
   publisher: '',
@@ -113,7 +112,7 @@ const CreateBookModal: React.FC<CreateBookModalProps> = ({ isOpen, onClose, onBo
     formData.append('title', form.title || '');
     formData.append('author', combinedAuthors);
     formData.append('isbn', form.isbn || '');
-    formData.append('genre', form.genre || '');
+    formData.append('genre', JSON.stringify(form.genre || []));
     formData.append('publishedYear', (form.publishedYear || new Date().getFullYear()).toString());
     formData.append('location', form.location || '');
     formData.append('description', form.description || '');

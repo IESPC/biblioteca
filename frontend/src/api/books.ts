@@ -2,8 +2,12 @@
 const API_BASE_URL = 'http://localhost:5000/api';
 
 // Función helper para hacer requests
-const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
+const apiRequest = async (endpoint: string, options: RequestInit = {}, timeout = 10000) => {
   const url = `${API_BASE_URL}${endpoint}`;
+  
+  // Crear AbortController para timeout
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeout);
   
   // No agregar Content-Type si el body es FormData
   const headers: Record<string, string> = {};
@@ -16,11 +20,16 @@ const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
       ...headers,
       ...options.headers,
     },
+    signal: controller.signal,
     ...options,
   };
 
   try {
+    console.log('🌐 Fetching:', url);
     const response = await fetch(url, config);
+    clearTimeout(timeoutId);
+    
+    console.log('✅ Response status:', response.status);
     
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
@@ -28,7 +37,8 @@ const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
     
     return await response.json();
   } catch (error) {
-    console.error('API Request failed:', error);
+    clearTimeout(timeoutId);
+    console.error('❌ API Request failed:', url, error);
     throw error;
   }
 };
@@ -162,6 +172,13 @@ export const booksApi = {
 
   // Eliminar libro (soft delete)
   delete: (id: string) => apiRequest(`/books/${id}`, { method: 'DELETE' }),
+
+  // Actualizar portada de libro
+  updateBookCover: (id: string, formData: FormData) => 
+    apiRequest(`/books/${id}/cover`, {
+      method: 'PUT',
+      body: formData,
+    }),
 };
 
 // Función de conveniencia para actualizar libro

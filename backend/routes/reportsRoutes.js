@@ -5,6 +5,9 @@ const {
     getLoanReport,
     getPopularBooksReport,
     getActiveStudentsReport,
+    getUsersReport,
+    getBooksReport,
+    getSystemActivity,
     runMaintenance,
     getAutomaticReport
 } = require('../controllers/reportsController');
@@ -39,6 +42,21 @@ router.get('/active-students', getActiveStudentsReport);
 // @route   POST /api/reports/maintenance
 // @access  Private
 router.post('/maintenance', runMaintenance);
+
+// @desc    Obtener reporte de usuarios
+// @route   GET /api/reports/users
+// @access  Private
+router.get('/users', getUsersReport);
+
+// @desc    Obtener reporte de libros
+// @route   GET /api/reports/books
+// @access  Private
+router.get('/books', getBooksReport);
+
+// @desc    Obtener actividad del sistema
+// @route   GET /api/reports/activity
+// @access  Private
+router.get('/activity', getSystemActivity);
 
 // @desc    Generar reporte automático semanal
 // @route   GET /api/reports/automatic

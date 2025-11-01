@@ -4,23 +4,34 @@ import { authAPI } from '../api/auth';
 import type { User, Person } from '../api/auth';
 
 interface UseAuthProps {
-  setUser: Dispatch<SetStateAction<User | null>>;
-  setPerson: Dispatch<SetStateAction<Person | null>>;
+  setUser?: Dispatch<SetStateAction<User | null>>;
+  setPerson?: Dispatch<SetStateAction<Person | null>>;
 }
 
-export const useAuth = ({ setUser, setPerson }: UseAuthProps) => {
+export const useAuth = (props: UseAuthProps = {}) => {
+  const { setUser, setPerson } = props;
   const navigate = useNavigate();
 
   const logout = () => {
     // 1. Limpiar localStorage PRIMERO
     authAPI.logout();
     
-    // 2. Limpiar estados INMEDIATAMENTE
-    setUser(null);
-    setPerson(null);
+    // 2. Limpiar estados INMEDIATAMENTE si hay setters
+    if (setUser) setUser(null);
+    if (setPerson) setPerson(null);
     
     // 3. Redirigir directo al home SIN delay
     navigate('/', { replace: true });
+  };
+
+  // Obtener el token del localStorage
+  const getToken = (): string | null => {
+    return localStorage.getItem('token');
+  };
+
+  // Verificar si hay un usuario autenticado
+  const isAuthenticated = (): boolean => {
+    return !!getToken();
   };
 
   const login = async (credentials: { username: string; password: string }) => {
@@ -28,8 +39,10 @@ export const useAuth = ({ setUser, setPerson }: UseAuthProps) => {
       const response = await authAPI.login(credentials);
       
       if (response.success && response.data) {
-        setUser(response.data.user);
-        if (response.data.person) {
+        if (setUser) {
+          setUser(response.data.user);
+        }
+        if (setPerson && response.data.person) {
           setPerson(response.data.person);
         }
         
@@ -59,6 +72,8 @@ export const useAuth = ({ setUser, setPerson }: UseAuthProps) => {
 
   return {
     login,
-    logout
+    logout,
+    getToken,
+    isAuthenticated
   };
 };

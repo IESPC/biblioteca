@@ -1,16 +1,17 @@
 const Book = require('../models/book');
 const Loan = require('../models/loan');
+const Log = require('../models/Log');
 
 // Obtener todos los libros con información de disponibilidad
 const getBooks = async (req, res) => {
     try {
         const { page = 1, limit = 50, search, genre, isActive = true } = req.query;
         
-        // Construir filtros
-        let filters = { isActive: isActive === 'true' };
+        // Construir filtros base
+        let matchFilters = { isActive: isActive === 'true' };
         
         if (search) {
-            filters.$or = [
+            matchFilters.$or = [
                 { title: { $regex: search, $options: 'i' } },
                 { author: { $regex: search, $options: 'i' } },
                 { isbn: { $regex: search, $options: 'i' } }
@@ -18,7 +19,7 @@ const getBooks = async (req, res) => {
         }
         
         if (genre) {
-            filters.genre = { $in: [genre] };
+            matchFilters.genre = { $in: [genre] };
         }
         
         const options = {
@@ -26,23 +27,57 @@ const getBooks = async (req, res) => {
             limit: parseInt(limit)
         };
         
-        const books = await Book.find(filters)
-            .sort({ title: 1 })
-            .limit(options.limit * 1)
-            .skip((options.page - 1) * options.limit);
+        // AGRUPAR libros por ISBN + GRADO para mostrar solo UNA FILA por cada libro único
+        const aggregation = [
+            { $match: matchFilters },
+            {
+                $group: {
+                    _id: { isbn: '$isbn', grado: '$grado' },
+                    // Tomar el primer libro como representante del grupo
+                    book: { $first: '$$ROOT' },
+                    // Contar total de copias en este grupo
+                    totalCopies: { $sum: 1 }
+                }
+            },
+            {
+                $replaceRoot: {
+                    newRoot: {
+                        $mergeObjects: ['$book', { _groupedCopies: '$totalCopies' }]
+                    }
+                }
+            },
+            { $sort: { title: 1, grado: 1 } },
+            { $skip: (options.page - 1) * options.limit },
+            { $limit: options.limit }
+        ];
         
-        // Obtener información de disponibilidad para cada libro
+        const groupedBooks = await Book.aggregate(aggregation);
+        
+        // Obtener información de disponibilidad para cada libro agrupado
         const booksWithAvailability = await Promise.all(
-            books.map(async (book) => {
+            groupedBooks.map(async (bookDoc) => {
+                // Convertir el documento de agregación a un documento de Mongoose
+                const book = new Book(bookDoc);
                 const availability = await book.getAvailabilityInfo();
                 return {
-                    ...book.toObject(),
+                    ...bookDoc,
                     availability
                 };
             })
         );
         
-        const total = await Book.countDocuments(filters);
+        // Contar total de grupos únicos (no copias individuales)
+        const totalAggregation = await Book.aggregate([
+            { $match: matchFilters },
+            {
+                $group: {
+                    _id: { isbn: '$isbn', grado: '$grado' }
+                }
+            },
+            { $count: 'total' }
+        ]);
+        
+        const total = totalAggregation.length > 0 ? totalAggregation[0].total : 0;
         
         res.status(200).json({
             success: true,
@@ -181,6 +216,26 @@ const createBook = async (req, res) => {
         
         await Loan.insertMany(copies);
         console.log(`✅ ${copies.length} copias creadas exitosamente`);
+
+        // Registrar log de creación de libro
+        await Log.crear({
+            tipo: 'INFO',
+            categoria: 'BOOK',
+            accion: 'BOOK_CREATED',
+            descripcion: `Libro creado: "${book.title}" por ${book.author} (ISBN: ${book.isbn})`,
+            usuario: req.user.id,
+            usuarioNombre: req.user.username,
+            ip: req.ip,
+            userAgent: req.get('User-Agent'),
+            datos: {
+                bookId: book._id,
+                title: book.title,
+                author: book.author,
+                isbn: book.isbn,
+                copiesCreated: copies.length,
+                genre: book.genre
+            }
+        });
         
         // Obtener información de disponibilidad
         const availability = await book.getAvailabilityInfo();

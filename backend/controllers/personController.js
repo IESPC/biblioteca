@@ -34,11 +34,33 @@ const getPersons = async (req, res) => {
         } catch (e) {
             console.debug('[personController] getPersons auth: <error masking>');
         }
-    // Filtros base igual que en getPersonsWithoutAccount, pero sin filtrar por tieneCuenta
-        let baseFilters = {
-            isActive: true,
-            estado: { $ne: 'Vetado' }
-        };
+        
+        let baseFilters;
+        
+        // Si el usuario es admin, no mostrar superadmins
+        if (req.user.role === 'admin') {
+            // Obtener IDs de usuarios con rol 'superadmin' para excluirlos
+            const superadminUsers = await User.find({ role: 'superadmin', isActive: true }).select('_id');
+            const superadminIds = superadminUsers.map(u => u._id);
+            
+            baseFilters = {
+                isActive: true,
+                estado: { $ne: 'Vetado' },
+                _id: { $nin: superadminIds },
+                // Asegurarse de que no se muestren usuarios con rol de superadmin
+                $or: [
+                    { userRef: { $exists: false } },
+                    { userRef: { $nin: superadminIds } }
+                ]
+            };
+        } else {
+            baseFilters = {
+                isActive: true,
+                estado: { $ne: 'Vetado' }
+            };
+        }
+        
+        // Aplicar filtros adicionales
         if (tipoPersona) baseFilters.tipoPersona = tipoPersona;
         if (estado) baseFilters.estado = estado;
         if (grado) baseFilters.grado = grado;
@@ -83,9 +105,25 @@ const getPersons = async (req, res) => {
             persons.map(async (person) => await person.getDetailedInfo())
         );
 
+        // MOVER PERSONA DEL USUARIO LOGUEADO AL PRINCIPIO
+        let orderedPersons = [...personsWithDetails];
+        
+        // Buscar la persona asociada al usuario logueado
+        const loggedInUser = await User.findById(req.user.id).select('personRef');
+        if (loggedInUser && loggedInUser.personRef) {
+            const loggedInPersonIndex = orderedPersons.findIndex(person => 
+                person._id.toString() === loggedInUser.personRef.toString()
+            );
+            
+            if (loggedInPersonIndex > 0) {
+                const loggedInPerson = orderedPersons.splice(loggedInPersonIndex, 1)[0];
+                orderedPersons.unshift(loggedInPerson);
+            }
+        }
+
         res.status(200).json({
             success: true,
-            data: personsWithDetails,
+            data: orderedPersons,
             pagination: {
                 page: search && search.trim() ? 1 : (!limit ? 1 : parseInt(page)),
                 limit: search && search.trim() ? 500 : (!limit ? total : parseInt(limit)),
@@ -109,12 +147,30 @@ const getPersons = async (req, res) => {
 const getPersonById = async (req, res) => {
     try {
         const { id } = req.params;
+        const { role: userRole } = req.user;
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
                 success: false,
                 message: 'ID de persona inválido'
             });
+        }
+
+        // Si el usuario es admin, verificar que no esté intentando acceder a un superadmin
+        if (userRole === 'admin') {
+            // Buscar si la persona tiene un usuario asociado con rol 'superadmin'
+            const superadminUser = await User.findOne({ 
+                personRef: id, 
+                role: 'superadmin',
+                isActive: true 
+            });
+            
+            if (superadminUser) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'No tienes permisos para ver esta información'
+                });
+            }
         }
 
         const person = await Person.findById(id);
@@ -128,6 +184,14 @@ const getPersonById = async (req, res) => {
 
         // Obtener información del usuario asociado si existe
         const user = await User.findOne({ personRef: id }).select('-password');
+
+        // Si el usuario es admin y el usuario asociado es admin o superadmin, no mostrar
+        if (userRole === 'admin' && user && ['admin', 'superadmin'].includes(user.role)) {
+            return res.status(403).json({
+                success: false,
+                message: 'No tienes permisos para ver esta información'
+            });
+        }
 
         res.status(200).json({
             success: true,

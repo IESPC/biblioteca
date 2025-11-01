@@ -86,6 +86,8 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess
             navigate('/dashboard/superadmin', { replace: true });
           } else if (role === 'admin') {
             navigate('/dashboard/admin', { replace: true });
+          } else if (role === 'user') {
+            navigate('/dashboard/user', { replace: true });
           } else {
             navigate('/', { replace: true });
           }

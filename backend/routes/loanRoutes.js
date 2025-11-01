@@ -9,7 +9,10 @@ const {
     getLoanHistory,
     createBookCopies,
     approveLoan,
-    rejectLoan
+    rejectLoan,
+    requestExtension,
+    reviewExtensionRequest,
+    getMyLoans
 } = require('../controllers/loanController');
 
 // Middleware de autenticación
@@ -20,6 +23,11 @@ const { protect, roleRequired } = require('../middlewares/authMiddleware');
 // @query   ?page=1&limit=50
 // @access  Private (Admin/SuperAdmin)
 router.get('/overdue', protect, roleRequired(['admin', 'superadmin']), getOverdueLoans);
+
+// @desc    Obtener préstamos del usuario actual
+// @route   GET /api/loans/my-loans
+// @access  Private
+router.get('/my-loans', protect, getMyLoans);
 
 // @desc    Crear múltiples copias de un libro
 // @route   POST /api/loans/create-copies
@@ -66,5 +74,17 @@ router.put('/:id/return', protect, roleRequired(['admin', 'superadmin']), return
 // @body    { additionalDays?, reason? }
 // @access  Private
 router.put('/:id/renew', protect, postponeLoan);
+
+// @desc    Solicitar prórroga de préstamo
+// @route   POST /api/loans/:id/request-extension
+// @body    { reason?, requestedDays? }
+// @access  Private (User dueño del préstamo o Admin)
+router.post('/:id/request-extension', protect, requestExtension);
+
+// @desc    Aprobar/rechazar solicitud de prórroga
+// @route   PUT /api/loans/:id/review-extension
+// @body    { approved, reviewComments?, newDueDate? }
+// @access  Private (Admin/SuperAdmin)
+router.put('/:id/review-extension', protect, roleRequired(['admin', 'superadmin']), reviewExtensionRequest);
 
 module.exports = router;

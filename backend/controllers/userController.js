@@ -1,6 +1,7 @@
 const User = require('../models/user');
 const Person = require('../models/person');
 const Audit = require('../models/audit');
+const Log = require('../models/Log');
 
 // Configuración de permisos
 const EDIT_PERMISSIONS = {
@@ -79,10 +80,19 @@ const getUsers = async (req, res) => {
             }))
         );
         
+        // MOVER USUARIO LOGUEADO AL PRINCIPIO
+        const loggedInUserIndex = usersWithPersonData.findIndex(user => user._id.toString() === userId);
+        let orderedUsers = [...usersWithPersonData];
+        
+        if (loggedInUserIndex > 0) {
+            const loggedInUser = orderedUsers.splice(loggedInUserIndex, 1)[0];
+            orderedUsers.unshift(loggedInUser);
+        }
+        
         res.status(200).json({
             success: true,
-            data: usersWithPersonData,
-            count: usersWithPersonData.length
+            data: orderedUsers,
+            count: orderedUsers.length
         });
         
     } catch (error) {
@@ -161,6 +171,22 @@ const updateUser = async (req, res) => {
             return res.status(403).json({
                 success: false,
                 message: 'No tienes permisos para editar este usuario'
+            });
+        }
+        
+        // RESTRICCIÓN DE SEGURIDAD: Solo SuperAdmin Master puede editar a otros SuperAdmins Master
+        if (targetUser.isMasterSuperAdmin && !req.user.isMasterSuperAdmin) {
+            return res.status(403).json({
+                success: false,
+                message: 'Solo el SuperAdmin Master puede editar a otro SuperAdmin Master'
+            });
+        }
+        
+        // RESTRICCIÓN DE SEGURIDAD: Admins no pueden editar a SuperAdmins (incluido el Master)
+        if (userRole === 'admin' && targetUser.role === 'superadmin') {
+            return res.status(403).json({
+                success: false,
+                message: 'Los administradores no pueden editar a SuperAdministradores'
             });
         }
         
@@ -464,6 +490,27 @@ const createUsersByGrade = async (req, res) => {
 
                 // Marcar la persona como que tiene cuenta
                 await Person.findByIdAndUpdate(person._id, { tieneCuenta: true });
+
+                // Registrar log de creación de usuario
+                await Log.crear({
+                    tipo: 'INFO',
+                    categoria: 'USER',
+                    accion: 'USER_CREATED',
+                    descripcion: `Usuario creado para ${person.getNombreCompleto()} (${person.doc})`,
+                    usuario: req.user.id,
+                    usuarioNombre: req.user.username,
+                    ip: req.ip,
+                    userAgent: req.get('User-Agent'),
+                    datos: {
+                        newUserId: newUser._id,
+                        newUsername: newUser.username,
+                        personId: person._id,
+                        personName: person.getNombreCompleto(),
+                        role: newUser.role,
+                        grado: person.grado,
+                        grupo: person.grupo
+                    }
+                });
 
                 // Crear entrada de auditoría
                 await Audit.createEntry({

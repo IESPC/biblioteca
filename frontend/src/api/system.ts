@@ -50,6 +50,40 @@ export const getLogs = async (filters?: {
   return response.json();
 };
 
+// Obtener actividad de usuarios (para Admin - excluye SuperAdmin)
+export const getUserActivity = async (filters?: {
+  tipo?: string;
+  limite?: number;
+  pagina?: number;
+  buscar?: string;
+}) => {
+  const token = localStorage.getItem('token');
+  const params = new URLSearchParams();
+  
+  // Filtrar solo usuarios de rol 'user' y actividades del admin actual
+  if (filters?.tipo) params.append('tipo', filters.tipo);
+  if (filters?.limite) params.append('limite', filters.limite.toString());
+  if (filters?.pagina) params.append('pagina', filters.pagina.toString());
+  if (filters?.buscar) params.append('buscar', filters.buscar);
+  
+  // Filtros específicos para Admin: solo usuarios 'user' y exclude 'superadmin'
+  params.append('excludedRoles', 'superadmin,admin');
+  params.append('includedRoles', 'user');
+
+  const response = await fetch(`${API_URL}/system/logs?${params.toString()}`, {
+    headers: {
+      'Authorization': `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Error al obtener actividad de usuarios');
+  }
+
+  return response.json();
+};
+
 // Obtener estadísticas de logs
 export const getLogStats = async () => {
   const token = localStorage.getItem('token');

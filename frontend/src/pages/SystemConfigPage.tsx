@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import Navbar from '../components/Navbar';
 import { getConfig, updateConfig } from '../api/system';
 
 const SystemConfigPage: React.FC = () => {
@@ -49,21 +48,24 @@ const SystemConfigPage: React.FC = () => {
 
   if (loading) {
     return (
+    
       <div className="min-h-screen bg-gray-50">
-        <Navbar />
         <div className="flex items-center justify-center h-screen">
           <div className="text-center">
             <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
             <p className="text-gray-600 mt-4">Cargando configuración...</p>
           </div>
+    
         </div>
+    
       </div>
+    
     );
   }
 
   return (
+    
     <div className="min-h-screen bg-gray-50">
-      <Navbar />
       
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
@@ -73,6 +75,7 @@ const SystemConfigPage: React.FC = () => {
               <h1 className="text-3xl font-bold text-gray-900">⚙️ Configuración Global</h1>
               <p className="text-gray-600 mt-2">Ajustes generales del sistema</p>
             </div>
+    
             <button
               onClick={() => window.history.back()}
               className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700"
@@ -80,6 +83,7 @@ const SystemConfigPage: React.FC = () => {
               ← Volver
             </button>
           </div>
+    
         </div>
 
         <div className="space-y-6">
@@ -91,6 +95,7 @@ const SystemConfigPage: React.FC = () => {
                 Configuración del Sistema
               </h2>
             </div>
+    
             <div className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Nombre del Sistema</label>
@@ -101,6 +106,7 @@ const SystemConfigPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+    
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Versión</label>
                 <input
@@ -111,6 +117,7 @@ const SystemConfigPage: React.FC = () => {
                   disabled
                 />
               </div>
+    
               <div className="flex items-center">
                 <input
                   type="checkbox"
@@ -120,6 +127,7 @@ const SystemConfigPage: React.FC = () => {
                 />
                 <label className="ml-2 block text-sm text-gray-700">Modo Mantenimiento</label>
               </div>
+    
               <button
                 onClick={() => handleSave('sistema')}
                 disabled={saving}
@@ -128,6 +136,7 @@ const SystemConfigPage: React.FC = () => {
                 {saving ? 'Guardando...' : '💾 Guardar Cambios'}
               </button>
             </div>
+    
           </div>
 
           {/* Préstamos */}
@@ -138,6 +147,7 @@ const SystemConfigPage: React.FC = () => {
                 Configuración de Préstamos
               </h2>
             </div>
+    
             <div className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Días Máximo de Préstamo</label>
@@ -148,6 +158,7 @@ const SystemConfigPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
                 />
               </div>
+    
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Multa Diaria ($)</label>
                 <input
@@ -157,6 +168,7 @@ const SystemConfigPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
                 />
               </div>
+    
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Máximo de Préstamos por Usuario</label>
                 <input
@@ -166,6 +178,7 @@ const SystemConfigPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
                 />
               </div>
+    
               <button
                 onClick={() => handleSave('prestamos')}
                 disabled={saving}
@@ -174,6 +187,7 @@ const SystemConfigPage: React.FC = () => {
                 {saving ? 'Guardando...' : '💾 Guardar Cambios'}
               </button>
             </div>
+    
           </div>
 
           {/* Usuarios */}
@@ -184,6 +198,7 @@ const SystemConfigPage: React.FC = () => {
                 Configuración de Usuarios
               </h2>
             </div>
+    
             <div className="p-6 space-y-4">
               <div className="flex items-center">
                 <input
@@ -194,6 +209,7 @@ const SystemConfigPage: React.FC = () => {
                 />
                 <label className="ml-2 block text-sm text-gray-700">Obligar cambio de contraseña en primera vez</label>
               </div>
+    
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Intentos Máximos de Login</label>
                 <input
@@ -203,6 +219,7 @@ const SystemConfigPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-purple-500"
                 />
               </div>
+    
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Duración de Sesión (horas)</label>
                 <input
@@ -212,6 +229,7 @@ const SystemConfigPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-purple-500"
                 />
               </div>
+    
               <button
                 onClick={() => handleSave('usuarios')}
                 disabled={saving}
@@ -220,6 +238,7 @@ const SystemConfigPage: React.FC = () => {
                 {saving ? 'Guardando...' : '💾 Guardar Cambios'}
               </button>
             </div>
+    
           </div>
 
           {/* Personas */}
@@ -230,6 +249,7 @@ const SystemConfigPage: React.FC = () => {
                 Configuración de Personas
               </h2>
             </div>
+    
             <div className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Items por Página</label>
@@ -240,6 +260,7 @@ const SystemConfigPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-500"
                 />
               </div>
+    
               <div className="flex items-center">
                 <input
                   type="checkbox"
@@ -249,6 +270,7 @@ const SystemConfigPage: React.FC = () => {
                 />
                 <label className="ml-2 block text-sm text-gray-700">Permitir Documentos Duplicados</label>
               </div>
+    
               <button
                 onClick={() => handleSave('personas')}
                 disabled={saving}
@@ -257,6 +279,7 @@ const SystemConfigPage: React.FC = () => {
                 {saving ? 'Guardando...' : '💾 Guardar Cambios'}
               </button>
             </div>
+    
           </div>
 
           {/* Email */}
@@ -267,6 +290,7 @@ const SystemConfigPage: React.FC = () => {
                 Configuración de Emails
               </h2>
             </div>
+    
             <div className="p-6 space-y-4">
               <div className="flex items-center">
                 <input
@@ -277,6 +301,7 @@ const SystemConfigPage: React.FC = () => {
                 />
                 <label className="ml-2 block text-sm text-gray-700">Enviar Notificaciones por Email</label>
               </div>
+    
               <div className="flex items-center">
                 <input
                   type="checkbox"
@@ -286,6 +311,7 @@ const SystemConfigPage: React.FC = () => {
                 />
                 <label className="ml-2 block text-sm text-gray-700">Enviar Recordatorios de Préstamos</label>
               </div>
+    
               <button
                 onClick={() => handleSave('email')}
                 disabled={saving}
@@ -294,10 +320,88 @@ const SystemConfigPage: React.FC = () => {
                 {saving ? 'Guardando...' : '💾 Guardar Cambios'}
               </button>
             </div>
+    
           </div>
+    
         </div>
+
+          {/* Footer */}
+          <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+            <div className="bg-gradient-to-r from-gray-600 to-gray-800 p-4">
+              <h2 className="text-xl font-bold text-white flex items-center">
+                <span className="text-2xl mr-3">📄</span>
+                Configuración del Footer
+              </h2>
+            </div>
+    
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Logo del Footer (URL o dejar vacío para usar BT)</label>
+                <input
+                  type="text"
+                  value={editedConfig?.footer?.logo || ''}
+                  onChange={(e) => handleChange('footer', 'logo', e.target.value)}
+                  placeholder="https://ejemplo.com/logo.png o dejar vacío"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-gray-500"
+                />
+                <p className="text-xs text-gray-500 mt-1">Si no se especifica, se usará el logo "BT" por defecto</p>
+              </div>
+    
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Texto del Desarrollado por</label>
+                <input
+                  type="text"
+                  value={editedConfig?.footer?.desarrolladoPor || '1102 PROM 2025'}
+                  onChange={(e) => handleChange('footer', 'desarrolladoPor', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-gray-500"
+                />
+              </div>
+    
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Año del Copyright</label>
+                <input
+                  type="text"
+                  value={editedConfig?.footer?.anio || '2025'}
+                  onChange={(e) => handleChange('footer', 'anio', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-gray-500"
+                />
+              </div>
+    
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Nombre de la Institución</label>
+                <input
+                  type="text"
+                  value={editedConfig?.footer?.institucion || 'I.E. San Pedro Claver'}
+                  onChange={(e) => handleChange('footer', 'institucion', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-gray-500"
+                />
+              </div>
+    
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  checked={editedConfig?.footer?.mostrarLogo !== false}
+                  onChange={(e) => handleChange('footer', 'mostrarLogo', e.target.checked)}
+                  className="h-4 w-4 text-gray-600 focus:ring-gray-500 border-gray-300 rounded"
+                />
+                <label className="ml-2 block text-sm text-gray-700">Mostrar Logo en el Footer</label>
+              </div>
+    
+              <button
+                onClick={() => handleSave('footer')}
+                disabled={saving}
+                className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 disabled:opacity-50"
+              >
+                {saving ? 'Guardando...' : '💾 Guardar Cambios'}
+              </button>
+            </div>
+    
+          </div>
+    
+        </div>
+    
       </div>
-    </div>
+    
   );
 };
 

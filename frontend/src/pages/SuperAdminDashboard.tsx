@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import Navbar from '../components/Navbar';
 import { useLocation } from 'react-router-dom';
 import { personsAPI, attendanceAPI, spacesAPI, authAPI } from '../api/auth';
 import CreateUserModal from '../components/CreateUserModal';
@@ -166,7 +165,6 @@ const SuperAdminDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navbar user={user} person={person} setUser={setUser} setPerson={setPerson} />
       {/* Header del Dashboard */}
       <div className="bg-white shadow">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -179,14 +177,19 @@ const SuperAdminDashboard: React.FC = () => {
                 Bienvenido, {person ? `${person.nombre1} ${person.apellido1}` : user?.username}
               </p>
             </div>
+    
             <div className="mt-4 md:mt-0 md:ml-4">
               <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800">
                 🔑 SuperAdministrador
               </span>
             </div>
+    
           </div>
+    
         </div>
+    
       </div>
+    
 
       {/* Contenido Principal */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -201,6 +204,7 @@ const SuperAdminDashboard: React.FC = () => {
                 <div className="flex-shrink-0">
                   <span className="text-2xl">👥</span>
                 </div>
+    
                 <div className="ml-5 w-0 flex-1">
                   <dl>
                     <dt className="text-sm font-medium text-gray-500 truncate">
@@ -211,8 +215,11 @@ const SuperAdminDashboard: React.FC = () => {
                     </dd>
                   </dl>
                 </div>
+    
               </div>
+    
             </div>
+    
             <div className="bg-gray-50 px-5 py-3">
               <div className="text-sm">
                 <span className="text-green-600 font-medium">
@@ -223,8 +230,11 @@ const SuperAdminDashboard: React.FC = () => {
                   {stats?.persons.conCuenta || 0} con cuenta
                 </span>
               </div>
+    
             </div>
+    
           </div>
+    
 
           {/* Estudiantes */}
           <div className="bg-white overflow-hidden shadow rounded-lg">
@@ -233,6 +243,7 @@ const SuperAdminDashboard: React.FC = () => {
                 <div className="flex-shrink-0">
                   <span className="text-2xl">🎓</span>
                 </div>
+    
                 <div className="ml-5 w-0 flex-1">
                   <dl>
                     <dt className="text-sm font-medium text-gray-500 truncate">
@@ -243,8 +254,11 @@ const SuperAdminDashboard: React.FC = () => {
                     </dd>
                   </dl>
                 </div>
+    
               </div>
+    
             </div>
+    
             <div className="bg-gray-50 px-5 py-3">
               <div className="text-sm">
                 <span className="text-blue-600 font-medium">
@@ -255,8 +269,11 @@ const SuperAdminDashboard: React.FC = () => {
                   {stats?.persons.colaboradores || 0} colaboradores
                 </span>
               </div>
+    
             </div>
+    
           </div>
+    
 
           {/* Asistencia Hoy */}
           <div className="bg-white overflow-hidden shadow rounded-lg">
@@ -265,6 +282,7 @@ const SuperAdminDashboard: React.FC = () => {
                 <div className="flex-shrink-0">
                   <span className="text-2xl">📝</span>
                 </div>
+    
                 <div className="ml-5 w-0 flex-1">
                   <dl>
                     <dt className="text-sm font-medium text-gray-500 truncate">
@@ -275,8 +293,11 @@ const SuperAdminDashboard: React.FC = () => {
                     </dd>
                   </dl>
                 </div>
+    
               </div>
+    
             </div>
+    
             <div className="bg-gray-50 px-5 py-3">
               <div className="text-sm">
                 <span className="text-green-600 font-medium">
@@ -287,8 +308,11 @@ const SuperAdminDashboard: React.FC = () => {
                   {stats?.attendance.visitasFinalizadas || 0} finalizadas
                 </span>
               </div>
+    
             </div>
+    
           </div>
+    
 
           {/* Reservas de Espacios */}
           <div className="bg-white overflow-hidden shadow rounded-lg">
@@ -297,6 +321,7 @@ const SuperAdminDashboard: React.FC = () => {
                 <div className="flex-shrink-0">
                   <span className="text-2xl">🏢</span>
                 </div>
+    
                 <div className="ml-5 w-0 flex-1">
                   <dl>
                     <dt className="text-sm font-medium text-gray-500 truncate">
@@ -307,8 +332,11 @@ const SuperAdminDashboard: React.FC = () => {
                     </dd>
                   </dl>
                 </div>
+    
               </div>
+    
             </div>
+    
             <div className="bg-gray-50 px-5 py-3">
               <div className="text-sm">
                 <span className="text-yellow-600 font-medium">
@@ -319,10 +347,14 @@ const SuperAdminDashboard: React.FC = () => {
                   {stats?.spaces.aprobadas || 0} aprobadas
                 </span>
               </div>
+    
             </div>
+    
           </div>
+    
 
         </div>
+    
 
         {/* Acciones Rápidas */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
@@ -371,7 +403,7 @@ const SuperAdminDashboard: React.FC = () => {
               </h3>
               <div className="space-y-3">
                 <button
-                  onClick={() => window.location.href = '/superadmin/personas'}
+                  onClick={() => window.location.href = '/admin/personas'}
                   className="w-full text-left bg-indigo-50 hover:bg-indigo-100 p-3 rounded-md transition-colors"
                 >
                   <div className="font-medium text-indigo-900">Gestionar Personas</div>
@@ -403,7 +435,7 @@ const SuperAdminDashboard: React.FC = () => {
               </h3>
               <div className="space-y-3">
                 <button
-                  onClick={() => window.location.href = '/adminbooks'}
+                  onClick={() => window.location.href = '/admin/libros'}
                   className="w-full text-left bg-indigo-50 hover:bg-indigo-100 p-3 rounded-md transition-colors"
                 >
                   <div className="font-medium text-indigo-900">Gestionar Libros</div>
@@ -435,7 +467,7 @@ const SuperAdminDashboard: React.FC = () => {
                   <div className="text-sm text-red-700">Crear respaldo del sistema</div>
                 </button>
                 <button 
-                  onClick={() => window.location.href = '/superadmin/logs'}
+                  onClick={() => window.location.href = '/admin/logs'}
                   className="w-full text-left bg-yellow-50 hover:bg-yellow-100 p-3 rounded-md transition-colors"
                 >
                   <div className="font-medium text-yellow-900">📋 Logs del Sistema</div>
@@ -468,6 +500,7 @@ const SuperAdminDashboard: React.FC = () => {
                 <h4 className="font-medium text-gray-900">Sistema Operativo</h4>
                 <p className="text-sm text-gray-500">Todos los servicios funcionando correctamente</p>
               </div>
+    
 
               {/* Base de Datos */}
               <div className="text-center">
@@ -475,6 +508,7 @@ const SuperAdminDashboard: React.FC = () => {
                 <h4 className="font-medium text-gray-900">Base de Datos</h4>
                 <p className="text-sm text-gray-500">Conectada y sincronizada</p>
               </div>
+    
 
               {/* Último Backup */}
               <div className="text-center">

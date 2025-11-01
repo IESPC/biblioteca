@@ -1,6 +1,7 @@
 const Book = require('../models/book');
 const User = require('../models/user');
 const Loan = require('../models/loan');
+const Log = require('../models/Log');
 const { generateAutomaticReports, performDatabaseMaintenance } = require('../middlewares/loanMiddleware');
 
 // Obtener dashboard con estadísticas generales
@@ -414,12 +415,168 @@ const getActiveUsersReport = async (req, res) => {
     }
 };
 
+// Obtener reporte de usuarios
+const getUsersReport = async (req, res) => {
+    try {
+        const { page = 1, limit = 20, role, status } = req.query;
+        
+        // Construir filtros
+        let filters = {};
+        if (role) filters.role = role;
+        if (status) filters.isActive = status === 'active';
+        
+        // Obtener usuarios con préstamos
+        const users = await User.find(filters)
+            .populate('personRef')
+            .populate({
+                path: 'loans',
+                match: { isBorrowed: true }
+            })
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(parseInt(limit));
+        
+        // Contar préstamos por usuario
+        const usersWithStats = await Promise.all(users.map(async (user) => {
+            const loansCount = await Loan.countDocuments({ userId: user._id });
+            const activeLoans = await Loan.countDocuments({ 
+                userId: user._id, 
+                isBorrowed: true 
+            });
+            
+            return {
+                ...user.toObject(),
+                loansCount,
+                activeLoans
+            };
+        }));
+        
+        const totalUsers = await User.countDocuments(filters);
+        
+        res.status(200).json({
+            success: true,
+            data: usersWithStats,
+            pagination: {
+                page: parseInt(page),
+                limit: parseInt(limit),
+                total: totalUsers,
+                pages: Math.ceil(totalUsers / limit)
+            }
+        });
+        
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Error al obtener reporte de usuarios',
+            error: error.message
+        });
+    }
+};
+
+// Obtener reporte de libros
+const getBooksReport = async (req, res) => {
+    try {
+        const { page = 1, limit = 20, genre, availability } = req.query;
+        
+        // Construir filtros
+        let filters = { isActive: true };
+        if (genre) filters.genre = { $in: [genre] };
+        if (availability) {
+            if (availability === 'available') {
+                filters.copiesAvailable = { $gt: 0 };
+            } else if (availability === 'borrowed') {
+                filters.copiesAvailable = 0;
+            }
+        }
+        
+        // Obtener libros con estadísticas de préstamos
+        const books = await Book.find(filters)
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(parseInt(limit));
+        
+        // Contar préstamos por libro
+        const booksWithStats = await Promise.all(books.map(async (book) => {
+            const loansCount = await Loan.countDocuments({ bookId: book._id });
+            const activeLoans = await Loan.countDocuments({ 
+                bookId: book._id, 
+                isBorrowed: true 
+            });
+            
+            return {
+                ...book.toObject(),
+                loansCount,
+                activeLoans,
+                totalTimesLoaned: loansCount
+            };
+        }));
+        
+        const totalBooks = await Book.countDocuments(filters);
+        
+        res.status(200).json({
+            success: true,
+            data: booksWithStats,
+            pagination: {
+                page: parseInt(page),
+                limit: parseInt(limit),
+                total: totalBooks,
+                pages: Math.ceil(totalBooks / limit)
+            }
+        });
+        
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Error al obtener reporte de libros',
+            error: error.message
+        });
+    }
+};
+
+// Obtener actividad del sistema
+const getSystemActivity = async (req, res) => {
+    try {
+        const { limit = 50, startDate, endDate } = req.query;
+        
+        // Construir filtros de fecha
+        let dateFilters = {};
+        if (startDate && endDate) {
+            dateFilters.timestamp = {
+                $gte: new Date(startDate),
+                $lte: new Date(endDate)
+            };
+        }
+        
+        // Obtener actividad reciente
+        const activity = await Log.find(dateFilters)
+            .populate('userId', 'username role')
+            .sort({ timestamp: -1 })
+            .limit(parseInt(limit));
+        
+        res.status(200).json({
+            success: true,
+            data: activity,
+            count: activity.length
+        });
+        
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Error al obtener actividad del sistema',
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     getDashboard,
     getLoanReport,
     getPopularBooksReport,
     getActiveStudentsReport: getActiveUsersReport, // Alias para compatibilidad con rutas
     getActiveUsersReport,
+    getUsersReport,
+    getBooksReport,
+    getSystemActivity,
     runMaintenance,
     getAutomaticReport
 };

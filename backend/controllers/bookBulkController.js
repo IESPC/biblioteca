@@ -215,8 +215,8 @@ exports.bulkUploadBooks = async (req, res) => {
                     console.log('Normalizada:', JSON.stringify(nRow, null, 2));
                 }
                 // Candidatos normalizados por campo (más variaciones)
-                const candCantidad = ['cantidad', 'cant', 'qty', 'copias'];
-                const candTitulo = ['titulo', 'tit', 'title', 'nombre', 'name', 'libro'];
+                const candCantidad = ['cantidad', 'cant', 'qty', 'copias', 'cantidad', 'Cantidad'];
+                const candTitulo = ['titulo', 'tit', 'title', 'nombre', 'name', 'libro', 'Título'];
                 const candAutor = ['autor', 'autores', 'author', 'escritor'];
                 const candEditorial = ['editorial', 'editor', 'publisher'];
                 const candAnio = ['anodepublicacion', 'aniopublicacion', 'anopublicacion', 'ano', 'anio', 'year', 'fecha', 'publicacion'];
@@ -224,7 +224,7 @@ exports.bulkUploadBooks = async (req, res) => {
                 const candEstado = ['estadodeconservacion', 'estadoconservacion', 'estado', 'condition'];
                 const candFormato = ['formato', 'format', 'tipo'];
                 const candArea = ['area', 'areas', 'categoria', 'categorias', 'genre', 'genero'];
-                const candGrado = ['grado', 'grade', 'nivel'];
+                const candGrado = ['grado', 'grade', 'nivel', 'Grado'];
                 const candUbicacion = ['ubicacion', 'location', 'estante', 'shelf'];
 
                 const cantidadRaw = getByCandidates(nRow, candCantidad);
@@ -252,13 +252,14 @@ exports.bulkUploadBooks = async (req, res) => {
                 const grado = limpiarTexto(gradoRaw || '');
                 const ubicacion = ubicacionRaw;
                 
-                // DEBUG: Mostrar valores extraídos
+                // DEBUG: Mostrar valores extraídos (solo primeras 3 filas)
                 if (i < 3) {
                     console.log(`✅ VALORES EXTRAÍDOS FILA ${i + 2}:`);
+                    console.log('  Cantidad RAW:', cantidadRaw, '→ Procesada:', cantidad);
                     console.log('  Título RAW:', tituloRaw, '→ Limpio:', titulo);
                     console.log('  Autor RAW:', autorRaw, '→ Limpio:', autor);
-                    console.log('  Cantidad:', cantidad);
                     console.log('  ISBN:', isbnBase);
+                    console.log('  Grado:', grado);
                 }
                 
                 // Validaciones básicas
@@ -283,13 +284,15 @@ exports.bulkUploadBooks = async (req, res) => {
                 // Crear libros individuales según la cantidad
                 const cantidadValida = isNaN(cantidad) ? 1 : Math.min(cantidad, 100); // Máximo 100 por fila
                 
+                if (i < 3) {
+                    console.log(`🔄 CREANDO ${cantidadValida} COPIAS para "${titulo}" (ISBN: ${isbnBase})`);
+                }
+                
                 for (let copyNum = 1; copyNum <= cantidadValida; copyNum++) {
-                    // TODAS las copias del mismo libro comparten el MISMO ISBN
-                    // El ISBN identifica la edición, no la copia física
-                    // MongoDB usará el _id único para diferenciar cada copia
+                    // TODAS las copias comparten el MISMO ISBN - son copias físicas del mismo libro
                     const isbnFinal = isbnBase && isbnBase !== 'N/A' && isbnBase !== '' 
                         ? isbnBase.toString().trim()
-                        : 'SIN-ISBN';
+                        : `SIN-ISBN-${Date.now()}-${copyNum}`;
                     
                     const libroData = {
                         title: titulo,
@@ -307,11 +310,12 @@ exports.bulkUploadBooks = async (req, res) => {
                     };
                     
                     const libro = await Book.create(libroData);
+                    
                     librosCreados.push({
                         titulo: libro.title,
                         isbn: libro.isbn,
                         copia: copyNum,
-                        totalCopias: cantidadValida
+                        totalCopies: cantidadValida
                     });
                 }
                 
