@@ -189,8 +189,8 @@ exports.bulkUploadBooks = async (req, res) => {
         
         console.log(`📚 Procesando ${data.length} filas del Excel...`);
         
-        // DEBUG: Mostrar encabezados encontrados en la primera fila
-        if (data.length > 0) {
+        // Silenciar debug en producción
+        if (process.env.NODE_ENV !== 'production' && data.length > 0) {
             const primeraFila = data[0];
             console.log('🔍 ENCABEZADOS ORIGINALES DEL EXCEL:');
             console.log(Object.keys(primeraFila));

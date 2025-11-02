@@ -427,12 +427,18 @@ const createUsersByGrade = async (req, res) => {
             query.grupo = grupo;
         }
 
-        console.log('🔍 [DEBUG] Consulta para buscar personas:', JSON.stringify(query, null, 2));
+        // Silenciar debug en producción
+        if (process.env.NODE_ENV !== 'production') {
+            console.log('🔍 [DEBUG] Consulta para buscar personas:', JSON.stringify(query, null, 2));
+        }
 
         // Buscar personas del grado especificado que no tienen cuenta de usuario
         const personsWithoutAccount = await Person.find(query);
 
-        console.log(`🔍 [DEBUG] Personas encontradas sin cuenta: ${personsWithoutAccount.length}`);
+        // Silenciar debug en producción
+        if (process.env.NODE_ENV !== 'production') {
+            console.log(`🔍 [DEBUG] Personas encontradas sin cuenta: ${personsWithoutAccount.length}`);
+        }
 
         if (personsWithoutAccount.length === 0) {
             const grupoText = grupo ? ` y grupo ${grupo}` : '';
@@ -446,10 +452,12 @@ const createUsersByGrade = async (req, res) => {
         }
 
         // Debug: mostrar detalles de las primeras 3 personas encontradas
-        console.log('🔍 [DEBUG] Primeras 3 personas encontradas:');
-        personsWithoutAccount.slice(0, 3).forEach((person, index) => {
-            console.log(`  ${index + 1}. Doc: ${person.doc}, Nombre: ${person.nombre1} ${person.apellido1}, tieneCuenta: ${person.tieneCuenta}`);
-        });
+        if (process.env.NODE_ENV !== 'production') {
+            console.log('🔍 [DEBUG] Primeras 3 personas encontradas:');
+            personsWithoutAccount.slice(0, 3).forEach((person, index) => {
+                console.log(`  ${index + 1}. Doc: ${person.doc}, Nombre: ${person.nombre1} ${person.apellido1}, tieneCuenta: ${person.tieneCuenta}`);
+            });
+        }
 
         let createdCount = 0;
         let skippedCount = 0;
@@ -459,7 +467,10 @@ const createUsersByGrade = async (req, res) => {
         // Crear usuarios para cada persona
         for (const person of personsWithoutAccount) {
             try {
-                console.log(`🔄 [DEBUG] Procesando persona: ${person.doc} - ${person.nombre1} ${person.apellido1}`);
+                // Silenciar debug en producción
+                if (process.env.NODE_ENV !== 'production') {
+                    console.log(`🔄 [DEBUG] Procesando persona: ${person.doc} - ${person.nombre1} ${person.apellido1}`);
+                }
 
                 // Verificar si ya existe un usuario con ese documento
                 const existingUser = await User.findOne({
@@ -467,12 +478,18 @@ const createUsersByGrade = async (req, res) => {
                 });
 
                 if (existingUser) {
-                    console.log(`⏭️ [DEBUG] Usuario ya existe para documento ${person.doc}, omitiendo`);
+                    // Silenciar debug en producción
+                    if (process.env.NODE_ENV !== 'production') {
+                        console.log(`⏭️ [DEBUG] Usuario ya existe para documento ${person.doc}, omitiendo`);
+                    }
                     skippedCount++;
                     continue;
                 }
 
-                console.log(`✅ [DEBUG] Creando usuario para documento ${person.doc}`);
+                // Silenciar debug en producción
+                if (process.env.NODE_ENV !== 'production') {
+                    console.log(`✅ [DEBUG] Creando usuario para documento ${person.doc}`);
+                }
 
                 // Crear usuario con documento como username y contraseña por defecto
                 const newUser = await User.create({
@@ -563,8 +580,11 @@ const createUsersByGrade = async (req, res) => {
 
         const grupoText = grupo ? ` y grupo ${grupo}` : '';
         
-        console.log(`📤 [DEBUG] Enviando respuesta con ${createdUsers.length} credenciales`);
-        console.log(`📤 [DEBUG] Primeras 2 credenciales:`, createdUsers.slice(0, 2));
+        // Silenciar debug en producción
+        if (process.env.NODE_ENV !== 'production') {
+            console.log(`📤 [DEBUG] Enviando respuesta con ${createdUsers.length} credenciales`);
+            console.log(`📤 [DEBUG] Primeras 2 credenciales:`, createdUsers.slice(0, 2));
+        }
         
         res.status(200).json({
             success: true,

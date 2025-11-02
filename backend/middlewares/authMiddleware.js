@@ -108,6 +108,18 @@ const superAdminOnly = (req, res, next) => {
     }
 };
 
+// Middleware para verificar si es Master SuperAdministrador
+const masterSuperAdminOnly = (req, res, next) => {
+    if (req.user && req.user.role === 'superadmin' && req.user.isMasterSuperAdmin) {
+        next();
+    } else {
+        res.status(403).json({ 
+            success: false,
+            message: 'Acceso denegado - Se requieren permisos de Master Superadministrador' 
+        });
+    }
+};
+
 // Middleware para verificar roles específicos
 const roleRequired = (...roles) => {
     return async (req, res, next) => {
@@ -212,6 +224,7 @@ module.exports = {
     protect,
     adminOnly,
     superAdminOnly,
+    masterSuperAdminOnly,
     roleRequired,
     activePersonOnly,
     canMakeLoans

@@ -34,7 +34,9 @@ initAgenda().then(() => {
 
 // Middlewares básicos
 const corsOptions = {
-  origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175', 'http://localhost:3000'],
+  origin: process.env.NODE_ENV === 'production' 
+    ? (process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : [process.env.FRONTEND_URL])
+    : ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175', 'http://localhost:3000'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-User-Role', 'X-User-Id'],
@@ -120,7 +122,7 @@ try {
     console.log('✅ systemRoutes - OK');
     app.use('/api/system', systemRoutes);
     
-    // DEPRECATED: Student routes - Ahora usar /api/users
+    // Student routes - Ahora usar /api/users
     // const studentRoutes = require('./routes/studentRoutes');
     // console.log('✅ studentRoutes - OK');
     // app.use('/api/students', updateLoanStatuses, studentRoutes);
@@ -220,16 +222,6 @@ const PORT = process.env.PORT || 5000;
 
 const server = app.listen(PORT, () => {
     console.log(`🚀 Servidor corriendo en el puerto ${PORT}`);
-    console.log(`🌐 API disponible en: http://localhost:${PORT}`);
-    console.log(`📚 Endpoints principales:`);
-    console.log(`   - Books: http://localhost:${PORT}/api/books`);
-    // console.log(`   - Students: http://localhost:${PORT}/api/students`); // DEPRECATED
-    console.log(`   - Users: http://localhost:${PORT}/api/users`);
-    console.log(`   - Loans: http://localhost:${PORT}/api/loans`);
-    console.log(`   - Reports: http://localhost:${PORT}/api/reports`);
-    console.log(`   - Auth: http://localhost:${PORT}/api/auth`);
-    console.log(`   - Health: http://localhost:${PORT}/api/health`);
-    console.log(`✨ Sistema de biblioteca completamente funcional!`);
 });
 
 // Manejar cierre graceful

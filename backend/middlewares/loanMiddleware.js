@@ -19,7 +19,10 @@ const updateLoanStatuses = async (req, res, next) => {
 
         // Log solo si se actualizaron préstamos (opcional)
         if (updatedLoans.modifiedCount > 0) {
-            console.log(`📅 ${updatedLoans.modifiedCount} préstamos actualizados a estado 'atrasado'`);
+            // Silenciar en producción
+            if (process.env.NODE_ENV !== 'production') {
+                console.log(`📅 ${updatedLoans.modifiedCount} préstamos actualizados a estado 'atrasado'`);
+            }
         }
 
         next();
@@ -60,12 +63,15 @@ const performDatabaseMaintenance = async () => {
             }
         ]);
 
-        console.log('🔧 Mantenimiento de base de datos completado:');
-        console.log(`   - Préstamos marcados como atrasados: ${overdueUpdate.modifiedCount}`);
-        console.log('   - Estado actual de préstamos:');
-        stats.forEach(stat => {
-            console.log(`     * ${stat._id}: ${stat.count}`);
-        });
+        // Silenciar logs de mantenimiento en producción
+        if (process.env.NODE_ENV !== 'production') {
+            console.log('🔧 Mantenimiento de base de datos completado:');
+            console.log(`   - Préstamos marcados como atrasados: ${overdueUpdate.modifiedCount}`);
+            console.log('   - Estado actual de préstamos:');
+            stats.forEach(stat => {
+                console.log(`     * ${stat._id}: ${stat.count}`);
+            });
+        }
 
         return {
             overdueUpdated: overdueUpdate.modifiedCount,
@@ -265,7 +271,10 @@ const generateAutomaticReports = async () => {
             generatedAt: now
         };
 
-        console.log('📊 Reporte semanal generado automáticamente');
+        // Silenciar en producción
+        if (process.env.NODE_ENV !== 'production') {
+            console.log('📊 Reporte semanal generado automáticamente');
+        }
         
         return report;
 

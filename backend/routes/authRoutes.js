@@ -9,13 +9,13 @@ const {
     createSuperAdmin,
     createAdmin,
     createAdminWithPerson,
-    createAdditionalSuperAdmin,
     createUser,
     createUserWithPerson,
     createUserFromPerson,
+    createAdditionalSuperAdmin,
     getMe
 } = require('../controllers/authController');
-const { protect, adminOnly, superAdminOnly } = require('../middlewares/authMiddleware');
+const { protect, adminOnly, superAdminOnly, masterSuperAdminOnly } = require('../middlewares/authMiddleware');
 
 const router = express.Router();
 
@@ -45,9 +45,11 @@ router.post('/create-user-from-person/:personId', protect, adminOnly, createUser
 router.post('/create-users-by-grade', protect, adminOnly, registerUsersByGrade);
 router.put('/reset-password/:userId', protect, adminOnly, resetPassword);
 
-// Rutas solo para superadmin
+// Rutas para SuperAdmin (crear admins)
 router.post('/create-admin', protect, superAdminOnly, createAdmin);
 router.post('/create-admin-with-person', protect, superAdminOnly, createAdminWithPerson);
-router.post('/create-additional-superadmin', protect, superAdminOnly, createAdditionalSuperAdmin);
+
+// Rutas solo para Master SuperAdmin (crear otros superadmins)
+router.post('/create-additional-superadmin', protect, masterSuperAdminOnly, createAdditionalSuperAdmin);
 
 module.exports = router;

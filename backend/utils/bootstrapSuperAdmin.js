@@ -9,7 +9,10 @@ const ensureInitialSuperAdmin = async () => {
   try {
     const existingSuperAdmins = await User.countDocuments({ role: 'superadmin', isActive: true });
     if (existingSuperAdmins > 0) {
-      console.log(`ℹ️ SuperAdministradores activos encontrados (${existingSuperAdmins}). No se creará uno nuevo.`);
+      // Silenciar en producción
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`ℹ️ SuperAdministradores activos encontrados (${existingSuperAdmins}). No se creará uno nuevo.`);
+      }
       return;
     }
 
@@ -33,7 +36,10 @@ const ensureInitialSuperAdmin = async () => {
     // Parsear nombre completo en campos requeridos por Person
     const nameParts = SUPERADMIN_NAME.trim().split(/\s+/);
     if (nameParts.length < 2) {
-      console.warn('⚠️ SUPERADMIN_NAME debe incluir al menos nombre y apellido. Ejemplo: "Ana Perez"');
+      // Silenciar warnings en producción
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('⚠️ SUPERADMIN_NAME debe incluir al menos nombre y apellido. Ejemplo: "Ana Perez"');
+      }
       return;
     }
 
@@ -75,7 +81,10 @@ const ensureInitialSuperAdmin = async () => {
 
     if (existingPerson) {
       person = existingPerson;
-      console.log('ℹ️ Persona con documento del SuperAdministrador ya existe. Se reutilizará.');
+      // Silenciar logs en producción
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('ℹ️ Persona con documento del SuperAdministrador ya existe. Se reutilizará.');
+      }
       person.email = SUPERADMIN_EMAIL;
       person.tipoPersona = 'Colaborador';
       person.estado = 'Activo';
@@ -99,9 +108,12 @@ const ensureInitialSuperAdmin = async () => {
       isMasterSuperAdmin: true
     });
 
-    console.log('🎉 SuperAdministrador inicial creado automáticamente');
-    console.log(`   Username: ${user.username}`);
-    console.log('   (Guarda esta información de forma segura).');
+    // Silenciar logs sensibles en producción
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('🎉 SuperAdministrador inicial creado automáticamente');
+      console.log(`   Username: ${user.username}`);
+      console.log('   (Guarda esta información de forma segura).');
+    }
   } catch (error) {
     console.error('❌ Error creando SuperAdministrador inicial:', error.message);
   }

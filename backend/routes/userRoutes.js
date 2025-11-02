@@ -1,5 +1,9 @@
 const express = require('express');
 const router = express.Router();
+const sharp = require('sharp');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 const {
     getUsers,
     getUser,
@@ -10,6 +14,40 @@ const {
 } = require('../controllers/userController');
 const User = require('../models/user');
 const { protect } = require('../middlewares/authMiddleware');
+
+// ensure uploads folder exists
+const uploadsDir = path.join(__dirname, '..', 'uploads', 'profiles');
+if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+// Multer storage config para imágenes de perfil
+const storage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, uploadsDir);
+    },
+    filename: function (req, file, cb) {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+        cb(null, 'profile-' + uniqueSuffix + path.extname(file.originalname));
+    }
+});
+
+// Filter para solo imágenes
+const fileFilter = (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+        cb(null, true);
+    } else {
+        cb(new Error('Solo se permiten archivos de imagen'), false);
+    }
+};
+
+const upload = multer({ 
+    storage, 
+    fileFilter,
+    limits: {
+        fileSize: 5 * 1024 * 1024 // 5MB max
+    }
+});
 
 // Middleware para verificar que el usuario tenga permisos de administración
 const requireAdminRole = async (req, res, next) => {
@@ -117,11 +155,6 @@ router.put('/:id', updateUser);
 // @desc    Obtener historial de auditoría de un usuario
 // @access  Private
 router.get('/:id/audit', getUserAudit);
-
-// @route   POST /api/users/bulk-by-grade
-// @desc    Crear usuarios masivamente por grado
-// @access  Private (SuperAdmin only)
-router.post('/bulk-by-grade', requireSuperAdminRole, createUsersByGrade);
 
 // @route   DELETE /api/users/:id
 // @desc    Soft delete de usuario (mantener funcionalidad existente)
@@ -361,6 +394,83 @@ router.put('/:id/permissions', requireAdminRole, async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error interno del servidor',
+      error: error.message
+    });
+  }
+});
+
+// @route   POST /api/users/:id/profile-image
+// @desc    Subir y optimizar imagen de perfil
+// @access  Private (Admin/SuperAdmin)
+router.post('/:id/profile-image', protect, upload.single('profileImage'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: 'No se proporcionó ninguna imagen'
+      });
+    }
+
+    // Buscar usuario
+    const user = await User.findById(id);
+    if (!user) {
+      // Eliminar archivo subido si no existe el usuario
+      fs.unlinkSync(req.file.path);
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado'
+      });
+    }
+
+    // Optimizar imagen con Sharp
+    const optimizedFilename = 'optimized-' + req.file.filename;
+    const optimizedPath = path.join(uploadsDir, optimizedFilename);
+
+    await sharp(req.file.path)
+      .resize(300, 300, { 
+        fit: 'cover',
+        position: 'center'
+      })
+      .jpeg({ 
+        quality: 80,
+        progressive: true 
+      })
+      .toFile(optimizedPath);
+
+    // Eliminar imagen original
+    fs.unlinkSync(req.file.path);
+
+    // Eliminar imagen anterior si existe
+    if (user.profileImage) {
+      const oldImagePath = path.join(uploadsDir, path.basename(user.profileImage));
+      if (fs.existsSync(oldImagePath)) {
+        fs.unlinkSync(oldImagePath);
+      }
+    }
+
+    // Actualizar usuario con la nueva imagen
+    user.profileImage = `/uploads/profiles/${optimizedFilename}`;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Imagen de perfil actualizada exitosamente',
+      profileImage: user.profileImage
+    });
+
+  } catch (error) {
+    console.error('❌ Error al subir imagen de perfil:', error);
+    
+    // Eliminar archivo si hubo error
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    
+    res.status(500).json({
+      success: false,
+      message: 'Error al subir la imagen de perfil',
       error: error.message
     });
   }

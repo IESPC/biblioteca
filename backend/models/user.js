@@ -52,6 +52,10 @@ const UserSchema = new mongoose.Schema({
             default: false
         }
     },
+    profileImage: {
+        type: String,
+        default: null
+    },
     deletedAt: {
         type: Date,
         default: null
@@ -152,7 +156,8 @@ UserSchema.methods.getUserInfo = function() {
         isActive: this.isActive,
         fechaCreacion: this.fechaCreacion,
         lastLogin: this.lastLogin,
-        isMasterSuperAdmin: this.isMasterSuperAdmin
+        isMasterSuperAdmin: this.isMasterSuperAdmin,
+        profileImage: this.profileImage
     };
 };
 
