@@ -1,17 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
 import type { Loan } from '../api/loans';
 import CreateLoanModal from '../components/CreateLoanModal';
+import { useUserContext } from '../contexts/UserContext';
 import type { User, Person } from '../api/auth';
 
 interface LoansPageProps {
   user: User | null;
   person: Person | null;
-  setUser: Dispatch<SetStateAction<User | null>>;
-  setPerson: Dispatch<SetStateAction<Person | null>>;
 }
 
-const LoansPage: React.FC<LoansPageProps> = ({ user, person, setUser, setPerson }) => {
+const LoansPage: React.FC<LoansPageProps> = ({ user, person }) => {
   const [activeTab, setActiveTab] = useState<'pending' | 'active' | 'history'>('active');
   const [loans, setLoans] = useState<Loan[]>([]);
   const [loading, setLoading] = useState(false);

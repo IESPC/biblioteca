@@ -104,7 +104,7 @@ const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModa
       console.log('🔄 [FRONTEND DEBUG] Enviando datos:', requestData);
       console.log(`🔄 [FRONTEND DEBUG] Personas que deberían crearse según frontend: ${personasPorCrear}`);
 
-      const response = await fetch('http://localhost:5000/api/users/bulk-by-grade', {
+      const response = await fetch('http://localhost:5000/api/auth/create-users-by-grade', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -137,14 +137,25 @@ const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModa
         console.log('⚠️ [FRONTEND DEBUG] Verificando condición para mostrar modal...');
         if (data.createdUsers && data.createdUsers.length > 0) {
           console.log('✅ [FRONTEND DEBUG] Condición cumplida, mostrando modal de credenciales');
+          
+          // Mostrar mensaje de éxito visible
+          showApiSuccess(`✅ ${data.createdCount} usuarios registrados exitosamente`);
+          
           setCredencialesGeneradas(data.createdUsers);
           setShowCredencialesModal(true);
           setCreating(false);
-          // NO cerrar el modal de creación aquí - se cierra cuando se cierra el modal de credenciales
+          
+          // Cerrar el modal actual después de un breve delay
+          setTimeout(() => {
+            onClose();
+          }, 500);
         } else {
+          showApiSuccess('Proceso completado');
           onClose();
           // Recargar la página para actualizar estadísticas
-          window.location.reload();
+          setTimeout(() => {
+            window.location.reload();
+          }, 1000);
         }
       } else {
         // Error específico del servidor

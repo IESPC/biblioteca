@@ -546,6 +546,7 @@ const SuperAdminDashboard: React.FC = () => {
       <CreateUsersByGradeDashboardModal
         isOpen={showCreateByGrade}
         onClose={() => setShowCreateByGrade(false)}
+        currentUserRole={user?.role === 'user' ? 'admin' : (user?.role || 'admin')}
       />
 
       {/* Modal para carga masiva de personas */}

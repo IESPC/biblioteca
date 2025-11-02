@@ -20,154 +20,53 @@ import ReportsPage from './pages/ReportsPage';
 import PublicBooksPage from './pages/PublicBooksPage';
 import UserBooksPage from './pages/UserBooksPage';
 import UserDashboard from './pages/UserDashboard';
+import UserLoansPage from './pages/UserLoansPage';
 
 import { NotificationProvider } from './components/NotificationSystem';
 import { NotificationProvider as ToastNotificationProvider } from './components/NotificationContainer';
 import MainLayout from './components/MainLayout';
+import { UserProvider, useUserContext } from './contexts/UserContext';
 import type { User, Person } from './api/auth';
-import './utils/debugAuth';
 
 const AppRoutes: React.FC = () => {
-  const [user, setUser] = useState<User | null>(null);
-  const [person, setPerson] = useState<Person | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, person, loading } = useUserContext();
   const navigate = useNavigate();
 
-  const fetchUserData = async () => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-      const response = await fetch('http://localhost:5000/api/auth/me', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        signal: controller.signal
-      });
-
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error('Error en la autenticación');
-      }
-
-      const data = await response.json();
-      
-      if (data?.success && data?.data) {
-        const { user: userData, person: personData } = data.data;
-        setUser(userData);
-        setPerson(personData);
-        localStorage.setItem('user', JSON.stringify(userData));
-        if (personData) {
-          localStorage.setItem('person', JSON.stringify(personData));
-        } else {
-          localStorage.removeItem('person');
-        }
-      } else {
-        throw new Error(data?.message || 'Error al obtener datos');
-      }
-    } catch (error) {
-      console.error('Error al cargar datos del usuario:', error);
-      
-      if (error instanceof Error && error.name === 'AbortError') {
-        console.log('⚠️ Timeout en fetchUserData, usando modo demo');
-        const mockUser = {
-          _id: 'demo-user',
-          id: 'demo-user',
-          username: 'demo',
-          email: 'demo@example.com',
-          role: 'admin' as const,
-          isActive: true,
-          tieneCuenta: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        };
-        const mockPerson = {
-          _id: 'demo-person',
-          id: 'demo-person',
-          doc: '12345678',
-          tipoDoc: 'CC' as const,
-          nombre1: 'Demo',
-          apellido1: 'User',
-          genero: 'M' as const,
-          tipoPersona: 'Profesor' as const,
-          estado: 'Activo' as const,
-          tieneCuenta: true,
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        };
-        
-        setUser(mockUser);
-        setPerson(mockPerson);
-        localStorage.setItem('user', JSON.stringify(mockUser));
-        localStorage.setItem('person', JSON.stringify(mockPerson));
-      } else {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        localStorage.removeItem('person');
-        setUser(null);
-        setPerson(null);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    // Forzar detener el loading después de 5 segundos máximo
-    const forceStopLoading = setTimeout(() => {
-      setLoading(false);
-      console.log('⚠️ Forzando detención del loading después de 5 segundos');
-    }, 5000);
-
-    const loadInitialData = async () => {
-      const token = localStorage.getItem('token');
-      const savedUser = localStorage.getItem('user');
-
-      if (token && savedUser) {
-        try {
-          const userData = JSON.parse(savedUser);
-          const savedPerson = localStorage.getItem('person');
-          const personData = savedPerson ? JSON.parse(savedPerson) : null;
-          setUser(userData);
-          setPerson(personData);
-          setLoading(false);
-          clearTimeout(forceStopLoading);
-          
-          // Validar sesión en segundo plano sin afectar el loading
-          fetchUserData().catch(error => {
-            console.error('Error validando sesión:', error);
-          });
-        } catch (error) {
-          console.error('Error al cargar datos del localStorage:', error);
-          localStorage.removeItem('user');
-          localStorage.removeItem('person');
-          await fetchUserData();
-          clearTimeout(forceStopLoading);
-        }
-      } else {
-        await fetchUserData();
-        clearTimeout(forceStopLoading);
-      }
-    };
-
-    loadInitialData();
-
-    return () => clearTimeout(forceStopLoading);
-  }, [navigate]);
+  // Si está cargando, mostrar spinner
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Cargando...</p>
+        </div>
+      </div>
+    );
+  }
 
   // Componente para proteger rutas según roles
   const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode; allowedRoles: string[] }) => {
-    if (!user) return <Navigate to="/login" replace />;
-    if (!allowedRoles.includes(user.role)) return <Navigate to="/unauthorized" replace />;
+    // Si está cargando, mostrar spinner en lugar de redirigir
+    if (loading) {
+      return (
+        <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+          <div className="text-center">
+            <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-gray-600">Cargando...</p>
+          </div>
+        </div>
+      );
+    }
+    
+    // Solo redirigir si ya terminó de cargar y no hay usuario
+    if (!user) {
+      return <Navigate to="/login" replace />;
+    }
+    
+    if (!allowedRoles.includes(user.role)) {
+      return <Navigate to="/unauthorized" replace />;
+    }
+    
     return <>{children}</>;
   };
 
@@ -284,8 +183,6 @@ const AppRoutes: React.FC = () => {
             <MainLayout showSidebar={true}>
               <AdminDashboard 
                 user={user}
-                setUser={setUser}
-                setPerson={setPerson}
                 currentUserRole={user?.role as 'superadmin' | 'admin'}
               />
             </MainLayout>
@@ -296,18 +193,18 @@ const AppRoutes: React.FC = () => {
         path="/dashboard/user"
         element={
           <ProtectedRoute allowedRoles={['superadmin', 'admin', 'user']}>
-            <MainLayout showSidebar={false}>
-              <UserDashboard 
-                user={user}
-                onLogout={() => {
-                  setUser(null);
-                  setPerson(null);
-                  localStorage.removeItem('token');
-                  localStorage.removeItem('user');
-                  localStorage.removeItem('person');
-                  window.location.href = '/';
-                }}
-              />
+            <MainLayout showSidebar={true}>
+              <UserDashboard />
+            </MainLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/mis-prestamos"
+        element={
+          <ProtectedRoute allowedRoles={['superadmin', 'admin', 'user']}>
+            <MainLayout showSidebar={true}>
+              <UserLoansPage />
             </MainLayout>
           </ProtectedRoute>
         }
@@ -347,7 +244,10 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['superadmin', 'admin']}>
             <MainLayout showSidebar={true}>
-              <BooksAdminPage />
+              <BooksAdminPage 
+                user={user}
+                person={person}
+              />
             </MainLayout>
           </ProtectedRoute>
         }
@@ -400,8 +300,6 @@ const AppRoutes: React.FC = () => {
               <LoansPage 
                 user={user}
                 person={person}
-                setUser={setUser}
-                setPerson={setPerson}
               />
             </MainLayout>
           </ProtectedRoute>
@@ -411,9 +309,7 @@ const AppRoutes: React.FC = () => {
         path="/profile"
         element={
           <ProtectedRoute allowedRoles={['superadmin', 'admin', 'user']}>
-            <MainLayout showSidebar={true}>
-              <ProfilePage />
-            </MainLayout>
+            <ProfilePage />
           </ProtectedRoute>
         }
       />
@@ -461,21 +357,23 @@ function App() {
   return (
     <NotificationProvider>
       <ToastNotificationProvider>
-        <Router>
-          <AppRoutes />
-          <ToastContainer
-            position="top-right"
-            autoClose={5000}
-            hideProgressBar={false}
-            newestOnTop={false}
-            closeOnClick
-            rtl={false}
-            pauseOnFocusLoss
-            draggable
-            pauseOnHover
-            theme="colored"
-          />
-        </Router>
+        <UserProvider>
+          <Router>
+            <AppRoutes />
+            <ToastContainer
+              position="top-right"
+              autoClose={5000}
+              hideProgressBar={false}
+              newestOnTop={false}
+              closeOnClick
+              rtl={false}
+              pauseOnFocusLoss
+              draggable
+              pauseOnHover
+              theme="colored"
+            />
+          </Router>
+        </UserProvider>
       </ToastNotificationProvider>
     </NotificationProvider>
   );

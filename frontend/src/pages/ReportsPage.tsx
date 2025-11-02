@@ -16,8 +16,7 @@ import {
   FileDown,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { useAuth } from "../hooks/useAuth";
-import { useUserData } from "../hooks/useUserData";
+import { useUserContext } from '../contexts/UserContext';
 import {
   getSystemStats,
   getUsersReport,
@@ -136,9 +135,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
   setUser,
   setPerson,
 }) => {
-  const { user: authUser } = useAuth();
-  const { userData } = useUserData();
-
+  const { user: authUser } = useUserContext();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [usersReport, setUsersReport] = useState<UserReport[]>([]);
@@ -167,7 +164,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
     { id: "loans", name: "Reporte de Préstamos", icon: Library },
   ];
 
-  const userRole = userData?.role || authUser?.role || "user";
+  const userRole = authUser?.role || "user";
   const isSuperAdmin = userRole === "superadmin";
 
   useEffect(() => {
@@ -255,16 +252,13 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
 
   const handleExportReport = async (type: string) => {
     try {
-      const response = await exportReport(type, {
-        dateRange,
-        format: "pdf",
-      });
+      const response = await exportReport(type, 'excel', dateRange);
 
-      const blob = new Blob([response.data], { type: "application/pdf" });
+      const blob = new Blob([response as any], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `reporte_${type}_${new Date().toISOString().split("T")[0]}.pdf`;
+      a.download = `reporte_${type}_${new Date().toISOString().split("T")[0]}.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

@@ -79,17 +79,22 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess
         // Cerrar modal
         onClose();
 
-        // Redirigir según el rol usando navigate
+        // Redirigir según el rol usando window.location.href
         if (response.user) {
           const role = response.user.role;
-          if (role === 'superadmin') {
-            navigate('/dashboard/superadmin', { replace: true });
-          } else if (role === 'admin') {
-            navigate('/dashboard/admin', { replace: true });
-          } else if (role === 'user') {
-            navigate('/dashboard/user', { replace: true });
-          } else {
-            navigate('/', { replace: true });
+          
+          switch (role) {
+            case 'superadmin':
+              window.location.href = '/dashboard/superadmin';
+              break;
+            case 'admin':
+              window.location.href = '/dashboard/admin';
+              break;
+            case 'user':
+              window.location.href = '/dashboard/user';
+              break;
+            default:
+              window.location.href = '/dashboard';
           }
         }
         
@@ -97,7 +102,6 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess
         setError(response.message || 'Error en el login');
       }
     } catch (err: any) {
-      console.error('❌ LoginModal - Error en login:', err);
       setError(err.message || 'Error de conexión con el servidor');
     } finally {
       setLoading(false);

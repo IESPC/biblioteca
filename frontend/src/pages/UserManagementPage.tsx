@@ -4,9 +4,39 @@ import type { UserUpdateData } from '../types';
 import EditUserModal from '../components/EditUserModal';
 import CreateUserModal from '../components/CreateUserModal';
 import UserPermissionsModal from '../components/UserPermissionsModal';
+import Avatar from '../components/Avatar';
 import { getUsers, updateUser } from '../api/users';
 import { authAPI } from '../api/auth';
 import CreateUsersByGradeDashboardModal from '../components/CreateUsersByGradeDashboardModal';
+
+// Estilos CSS para la tabla
+const tableStyles = `
+  <style>
+    .sticky-header-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .sticky-header-table tbody tr:hover {
+      background-color: #f9fafb;
+    }
+    .max-h-[70vh] {
+      max-height: 70vh;
+    }
+    .overflow-x-auto {
+      overflow-x: auto;
+    }
+    .action-buttons {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      max-width: 200px;
+    }
+    .action-buttons button {
+      flex-shrink: 0;
+    }
+  </style>
+`;
 
 interface UserManagementProps {
   currentUserRole: 'superadmin' | 'admin' | 'user';
@@ -197,6 +227,48 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
     }
   };
 
+  // Función para gestionar imagen de perfil
+  const handleProfileImage = (user: UserWithDetails) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    
+    input.onchange = async (event) => {
+      const file = (event.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      
+      try {
+        const formData = new FormData();
+        formData.append('profileImage', file);
+        
+        const token = localStorage.getItem('token');
+        const userId = getUserId(user);
+        
+        const response = await fetch(`http://localhost:5000/api/users/${userId}/profile-image`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          alert('Imagen de perfil actualizada exitosamente');
+          await fetchUsers(); // Recargar para mostrar la nueva imagen
+        } else {
+          alert(data.message || 'Error al actualizar la imagen');
+        }
+      } catch (error) {
+        console.error('Error al actualizar imagen:', error);
+        alert('Error al actualizar la imagen de perfil');
+      }
+    };
+    
+    input.click();
+  };
+
   // Función para cerrar el modal de edición
   const handleCloseEditModal = () => {
     setShowEditModal(false);
@@ -375,7 +447,9 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <>
+      <div dangerouslySetInnerHTML={{ __html: tableStyles }} />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center justify-between">
@@ -517,32 +591,32 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
 
         {/* Users Table */}
         <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+          <div className="overflow-x-auto max-h-[70vh]">
+            <table className="min-w-full divide-y divide-gray-200 sticky-header-table">
+              <thead className="bg-gray-50 sticky top-0 z-10">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                     Usuario
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                     Grupo
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                     Tipo
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                     Rol
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                     Estado
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                     Último Login
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                     Creado
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                     Acciones
                   </th>
                 </tr>
@@ -552,15 +626,14 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                   const userId = getUserId(user);
                   return (
                   <tr key={`user-${userId}-${index}`} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-medium">
-                          {user.person ? 
-                            (user.person.nombre1 || user.username).charAt(0).toUpperCase() :
-                            user.username.charAt(0).toUpperCase()
-                          }
-                        </div>
-                        <div className="ml-4">
+                        <Avatar 
+                          user={user}
+                          size="md"
+                          className="flex-shrink-0"
+                        />
+                        <div className="ml-3">
                           <div className="text-sm font-medium text-gray-900 flex items-center gap-2">
                             {user.person ? 
                               `${user.person.nombre1 || ''} ${user.person.apellido1 || ''}`.trim() || user.username :
@@ -578,17 +651,17 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <span className="text-sm text-gray-900">
                         {user.person?.grupo || '-'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-gray-100 text-gray-800">
                         {user.person?.tipoPersona || user.tipoPersona || 'N/A'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                         user.role === 'superadmin' ? 'bg-red-100 text-red-800' :
                         user.role === 'admin' ? 'bg-blue-100 text-blue-800' :
@@ -601,26 +674,25 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                          user.role === 'admin' ? 'Admin' : 'Usuario'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                         user.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                       }`}>
                         {user.isActive ? '✅ Activo' : '❌ Inactivo'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500">
                       {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString('es-ES') : 'Nunca'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500">
                       {new Date(user.createdAt).toLocaleDateString('es-ES')}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                    <td className="px-3 py-3 whitespace-nowrap text-sm font-medium">
                       {isCurrentUser(userId) ? (
-                        <div className="flex items-center space-x-2">
-                          <span className="text-blue-600 text-sm font-medium">
-                            🏷️ Este es tu usuario
+                        <div className="flex items-center gap-2">
+                          <span className="text-blue-600 text-xs font-medium">
+                            🏷️ Tu usuario
                           </span>
-                          {/* Solo mostrar botón Editar para el usuario actual */}
                           {canEditUsers && (
                             <button
                               key={`edit-btn-${userId}-${index}`}
@@ -633,7 +705,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                           )}
                         </div>
                       ) : canPerformActionsOnUser(user) ? (
-                        <div className="flex items-center space-x-2">
+                        <div className="action-buttons">
                           {/* Toggle Status */}
                           <button
                             key={`toggle-btn-${userId}-${index}`}
@@ -645,7 +717,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                             }`}
                             title={user.isActive ? 'Desactivar usuario' : 'Activar usuario'}
                           >
-                            {user.isActive ? '🔒 Desactivar' : '🔓 Activar'}
+                            {user.isActive ? '🔒' : '🔓'}
                           </button>
 
                           {/* Edit */}
@@ -656,7 +728,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                               className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-700 hover:bg-blue-200 transition-colors"
                               title="Editar usuario"
                             >
-                              ✏️ Editar
+                              ✏️
                             </button>
                           )}
 
@@ -668,7 +740,19 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                               className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-purple-100 text-purple-700 hover:bg-purple-200 transition-colors"
                               title="Gestionar permisos especiales"
                             >
-                              🔐 Permisos
+                              🔐
+                            </button>
+                          )}
+
+                          {/* Profile Image */}
+                          {canEditUsers && (
+                            <button
+                              key={`image-btn-${userId}-${index}`}
+                              onClick={() => handleProfileImage(user)}
+                              className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-700 hover:bg-green-200 transition-colors"
+                              title="Gestionar imagen de perfil"
+                            >
+                              📷
                             </button>
                           )}
                         </div>
@@ -824,7 +908,8 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
           user={selectedUserForPermissions}
           onUpdate={handleUpdatePermissions}
         />
-    </div>
+      </div>
+    </>
   );
 };
 

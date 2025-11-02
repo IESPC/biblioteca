@@ -5,15 +5,32 @@ import react from '@vitejs/plugin-react-swc';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()], // Ya no necesitas el plugin de tailwindcss
+  plugins: [react()],
   esbuild: {
     target: 'es2015',
-    // Deshabilitar verificación estricta temporalmente
     logOverride: { 'this-is-undefined-in-esm': 'silent' }
   },
   server: {
+    port: 3000,
     hmr: {
-      overlay: false // Deshabilitar overlay de errores
+      overlay: false
     }
+  },
+  build: {
+    outDir: 'dist',
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom'],
+          router: ['react-router-dom'],
+          api: ['./src/api/auth', './src/api/books']
+        }
+      }
+    },
+    chunkSizeWarningLimit: 1000
+  },
+  define: {
+    'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production')
   }
 });

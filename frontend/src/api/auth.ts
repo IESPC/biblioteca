@@ -1,5 +1,5 @@
 // Configuración base de la API
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 // Función helper para hacer requests
 const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
@@ -187,8 +187,6 @@ export const authAPI = {
         body: JSON.stringify(credentials),
       });
       
-      console.log('Login response:', response); // Para debug
-      
       if (response.success) {
         // Verificar la estructura de la respuesta
         if (response.token) {
@@ -201,9 +199,8 @@ export const authAPI = {
           if (response.data.person) {
             localStorage.setItem('person', JSON.stringify(response.data.person));
           }
-        } 
-        // O si tiene la estructura directa
-        else if (response.user) {
+        } else if (response.user) {
+          // Estructura alternativa
           localStorage.setItem('user', JSON.stringify(response.user));
           if (response.person) {
             localStorage.setItem('person', JSON.stringify(response.person));
@@ -213,7 +210,7 @@ export const authAPI = {
       
       return response;
     } catch (error) {
-      console.error('Login request failed:', error);
+      console.error('Login failed:', error);
       throw error;
     }
   },

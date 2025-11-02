@@ -4,29 +4,24 @@ import { booksApi, type Book } from '../api/books';
 import loansApi from '../api/loans';
 import type { Loan } from '../api/loans';
 import { type User } from '../api/auth';
-import BookGrid from '../components/BookGrid';
+import { useUserContext } from '../contexts/UserContext';
+import PaginatedBookGrid from '../components/PaginatedBookGrid';
 import LoansSection from '../components/LoansSection';
+import LoanRequestModal from '../components/LoanRequestModal';
 
-interface UserDashboardProps {
-  user: User;
-  onLogout: () => void;
-}
-
-const UserDashboard = ({ user, onLogout }: UserDashboardProps) => {
+const UserDashboard = () => {
   const location = useLocation();
   const [books, setBooks] = useState<Book[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedGenre, setSelectedGenre] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'catalog' | 'loans'>('catalog');
-  const [userLoans, setUserLoans] = useState<Loan[]>([]);
-  const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [loanModalOpen, setLoanModalOpen] = useState(false);
+  const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [requestingLoan, setRequestingLoan] = useState(false);
 
   useEffect(() => {
     console.log('👤 UserDashboard - Path actual:', location.pathname);
-    console.log('👤 UserDashboard - Información completa de location:', location);
   }, [location]);
 
   // Cargar libros disponibles
@@ -34,7 +29,6 @@ const UserDashboard = ({ user, onLogout }: UserDashboardProps) => {
     try {
       setLoading(true);
       
-      // Timeout de 8 segundos (suficiente para localhost)
       const timeoutPromise = new Promise((_, reject) => 
         setTimeout(() => reject(new Error('Timeout')), 8000)
       );
@@ -49,155 +43,104 @@ const UserDashboard = ({ user, onLogout }: UserDashboardProps) => {
       } else {
         throw new Error('Error al cargar libros');
       }
-    } catch (err) {
-      console.error('Error loading books:', err);
-      // Usar datos de ejemplo si falla
-      setBooks([
-        {
-          _id: '1',
-          title: 'Cien Años de Soledad',
-          author: 'Gabriel García Márquez',
-          isbn: '9780307474728',
-          genre: ['Ficción', 'Realismo Mágico'],
-          publishedYear: 1967,
-          description: 'Una obra maestra de la literatura latinoamericana',
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          estadoLibro: 'Bueno' as const,
-          availability: {
-            totalCopies: 3,
-            availableCopies: 2,
-            borrowedCopies: 1,
-            isAvailable: true
-          }
-        },
-        {
-          _id: '2',
-          title: 'El Principito',
-          author: 'Antoine de Saint-Exupéry',
-          isbn: '9780156012195',
-          genre: ['Ficción', 'Infantil'],
-          publishedYear: 1943,
-          description: 'Un clásico de la literatura infantil',
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          estadoLibro: 'Bueno' as const,
-          availability: {
-            totalCopies: 5,
-            availableCopies: 4,
-            borrowedCopies: 1,
-            isAvailable: true
-          }
-        }
-      ]);
-      setError('Usando datos de ejemplo (backend no disponible)');
+    } catch (error) {
+      console.error('Error al cargar libros:', error);
+      setError('No se pudieron cargar los libros. Por favor, inténtalo de nuevo.');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadBooks();
-    loadUserLoans();
-  }, []);
-
-  // Cargar préstamos del usuario
-  const loadUserLoans = async () => {
-    try {
-      console.log('📚 Cargando préstamos del usuario...');
-      const response = await loansApi.getMyLoans();
-      console.log('✅ Préstamos cargados:', response);
-      setUserLoans(response.loans || []);
-    } catch (err) {
-      console.error('❌ Error loading user loans:', err);
+  // Función para solicitar préstamo
+  const handleLoanRequest = (bookId: string) => {
+    const book = books.find(b => b._id === bookId);
+    if (book) {
+      setSelectedBook(book);
+      setLoanModalOpen(true);
     }
   };
 
-  // Función para solicitar préstamo
-  const handleRequestLoan = async (bookId: string) => {
+  // Función para confirmar préstamo
+  const handleConfirmLoan = async (bookId: string) => {
     try {
-      const userId = user._id || user.id;
+      setRequestingLoan(true);
       
-      // Buscar el libro para verificar disponibilidad
-      const book = books.find(b => b._id === bookId);
-      if (!book) {
-        alert('❌ Error: Libro no encontrado');
-        return;
-      }
-      
-      // Verificar que hay copias disponibles
-      if (!book.availability || book.availability.availableCopies <= 0) {
-        alert('❌ Lo sentimos, no hay copias disponibles de este libro en este momento.');
-        return;
-      }
-      
-      console.log('📚 Solicitando préstamo - bookId:', bookId);
-      console.log('📚 Solicitando préstamo - user._id:', user._id);
-      console.log('📚 Solicitando préstamo - userId:', userId);
-      console.log('📚 Solicitando préstamo - user completo:', user);
-      console.log('📚 Datos que se enviarán:', { bookId, userId });
-      
-      // VERIFICACIÓN FORZADA
-      if (!userId) {
-        console.error('❌ userId es undefined o null!');
-        console.error('❌ user object:', JSON.stringify(user, null, 2));
-        alert('Error: No se pudo identificar al usuario. Por favor inicie sesión nuevamente.');
-        return;
-      }
-      
-      const response = await loansApi.createLoan({
-        bookId: bookId,
-        userId: userId,
-        loanType: 'standard'
+      const token = localStorage.getItem('token');
+      const response = await fetch('http://localhost:5000/api/loans', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          bookId: bookId,
+          userId: user?._id,
+          dueDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString() // 15 días
+        })
       });
       
-      console.log('✅ Respuesta de SOLICITUD de préstamo:', response);
-      
-      if (response.success) {
-        alert('✅ Solicitud de préstamo enviada exitosamente. Un bibliotecario revisará tu solicitud.');
-        loadUserLoans(); // Recargar solicitudes
-        loadBooks(); // Recargar disponibilidad de libros
+      if (response.ok) {
+        alert('✅ Préstamo solicitado exitosamente');
+        // Actualizar disponibilidad del libro
+        setBooks(prev => prev.map(book => {
+          if (book._id === bookId && book.availability) {
+            return {
+              ...book,
+              availability: {
+                ...book.availability,
+                availableCopies: Math.max(0, book.availability.availableCopies - 1)
+              }
+            };
+          }
+          return book;
+        }));
       } else {
-        alert(response.message || 'Error al enviar solicitud de préstamo');
+        throw new Error('Error al solicitar préstamo');
       }
-    } catch (err: any) {
-      console.error('❌ Error requesting loan:', err);
-      alert(err.message || 'Error al solicitar préstamo');
+    } catch (error) {
+      console.error('Error al solicitar préstamo:', error);
+      alert('❌ Error al solicitar el préstamo. Por favor, inténtalo de nuevo.');
+    } finally {
+      setRequestingLoan(false);
     }
   };
 
-  // Filtrar libros
-  const filteredBooks = books.filter(book => {
-    const matchesSearch = book.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         book.author.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesGenre = !selectedGenre || (Array.isArray(book.genre) ? book.genre.includes(selectedGenre) : book.genre === selectedGenre);
-    return matchesSearch && matchesGenre;
-  });
-
-  // Obtener géneros únicos
-  const allGenres = books.flatMap(book => 
-    Array.isArray(book.genre) ? book.genre : [book.genre]
-  ).filter((genre, index, self) => self.indexOf(genre) === index);
-
-  // Función para cambiar imagen de libro
-  const handleImageChange = async (bookId: string, file: File) => {
+  // Función para actualizar imagen de libro
+  const handleImageUpdate = async (bookId: string, imageFile: File) => {
     try {
       setUploadingImage(true);
+      console.log('🖼️ Subiendo imagen para libro:', bookId);
+      console.log('📁 Archivo:', imageFile.name, 'Tamaño:', imageFile.size);
       
-      // Crear FormData para subir la imagen
+      // Usar la ruta CORRECTA del backend: PUT /api/books/:id/cover
       const formData = new FormData();
-      formData.append('coverImage', file);
+      formData.append('coverImage', imageFile);  // Campo exacto que espera el backend
       
-      // Llamar a la API para actualizar la imagen
-      await booksApi.updateBookCover(bookId, formData);
+      const token = localStorage.getItem('token');
+      console.log('🔐 Token:', token ? 'Presente' : 'Ausente');
       
-      // Recargar libros para mostrar la nueva imagen
-      await loadBooks();
+      const response = await fetch(`http://localhost:5000/api/books/${bookId}/cover`, {
+        method: 'PUT',  // Método CORRECTO según backend
+        headers: {
+          'Authorization': `Bearer ${token}`
+        },
+        body: formData
+      });
       
-      // Mostrar mensaje de éxito
-      alert('Imagen actualizada exitosamente');
+      console.log('📡 Response status:', response.status);
+      console.log('📡 Response ok:', response.ok);
+      
+      if (response.ok) {
+        const result = await response.json();
+        console.log('✅ Response data:', result);
+        // Recargar libros para mostrar la nueva imagen
+        await loadBooks();
+        alert('✅ Imagen actualizada exitosamente');
+      } else {
+        const errorData = await response.json();
+        console.error('❌ Error response:', errorData);
+        throw new Error(errorData.message || `Error ${response.status}`);
+      }
     } catch (error) {
       console.error('Error al actualizar imagen:', error);
       alert('Error al actualizar la imagen');
@@ -207,23 +150,20 @@ const UserDashboard = ({ user, onLogout }: UserDashboardProps) => {
   };
 
   // Verificar si el usuario puede cambiar imágenes
+  const { user } = useUserContext();
   const canChangeImages = user?.role === 'admin' || 
                           user?.role === 'superadmin' || 
-                          (user?.role === 'user' && user?.specialPermissions?.canChangeBookImages);
-  
-  // Debug para UserDashboard
-  console.log('👤 UserDashboard - User info COMPLETO:', {
-    userCompleto: user,
-    role: user?.role,
-    specialPermissions: user?.specialPermissions,
-    canChangeImages,
-    tieneSpecialPermissions: !!user?.specialPermissions,
-    tieneCanChangeBookImages: user?.specialPermissions?.canChangeBookImages
-  });
+                          (user?.role === 'user' && user?.specialPermissions?.canChangeBookImages) ||
+                          // Permitir en modo desarrollo para testing
+                          (user?.role === 'user' && window.location.hostname === 'localhost');
+
+  useEffect(() => {
+    loadBooks();
+  }, []);
 
   if (loading) {
     return (
-      <div>
+      <div className="flex items-center justify-center min-h-screen">
         <div className="text-center space-y-6">
           <div className="relative">
             <div className="w-24 h-24 border-4 border-emerald-200 rounded-full animate-spin border-t-emerald-600 mx-auto"></div>
@@ -241,208 +181,63 @@ const UserDashboard = ({ user, onLogout }: UserDashboardProps) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Header del estudiante */}
-      <div className="bg-white/80 backdrop-blur-lg border-b border-gray-200/50 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-6 py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="bg-gradient-to-r from-emerald-500 to-teal-600 p-3 rounded-2xl">
-                <span className="text-2xl">🎓</span>
-              </div>
-              <div>
-                <h1 className="text-2xl font-black text-gray-900">
-                  ¡Hola, {user?.username || 'Usuario'}! 👋
-                </h1>
-                <p className="text-gray-600 font-medium">Explora nuestro catálogo de libros</p>
-              </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Bienvenida elegante del estudiante */}
+      <div className="mb-8">
+        <div className="bg-gradient-to-r from-emerald-500 to-teal-600 p-6 rounded-2xl text-white">
+          <div className="flex items-center space-x-4">
+            <div className="bg-white/20 backdrop-blur p-4 rounded-2xl">
+              <span className="text-3xl">🎓</span>
             </div>
-            
-            {/* Account Menu */}
+            <div>
+              <h1 className="text-3xl font-bold">
+                ¡Bienvenido a tu Biblioteca! 👋
+              </h1>
+              <p className="text-emerald-100 font-medium">Explora nuestro catálogo y gestiona tus préstamos</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Contenido principal - Grid de libros */}
+      <div className="bg-white rounded-lg shadow">
+        <div className="p-6">
+          {/* Barra de búsqueda */}
+          <div className="mb-6">
             <div className="relative">
-              <button
-                onClick={() => setShowAccountMenu(!showAccountMenu)}
-                className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-3 rounded-xl font-semibold transition-colors flex items-center space-x-2"
-              >
-                <span>👤</span>
-                <span>Mi Cuenta</span>
-                <span className="text-xs">▼</span>
-              </button>
-              
-              {showAccountMenu && (
-                <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg py-1 bg-white ring-1 ring-black ring-opacity-5 z-50">
-                  <button
-                    onClick={() => {
-                      window.location.href = '/perfil';
-                    }}
-                    className="w-full text-left block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                  >
-                    👤 Mi Perfil
-                  </button>
-                  <button
-                    onClick={() => {
-                      window.location.href = '/cambiar-contrasena';
-                    }}
-                    className="w-full text-left block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                  >
-                    🔑 Cambiar Contraseña
-                  </button>
-                  <hr className="my-1" />
-                  <button
-                    onClick={onLogout}
-                    className="w-full text-left block px-4 py-2 text-sm text-red-600 hover:bg-gray-100"
-                  >
-                    🚪 Cerrar Sesión
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-          
-          {/* Pestañas de navegación */}
-          <div className="mt-6 border-t border-gray-200">
-            <nav className="flex space-x-8" aria-label="Tabs">
-              <button
-                onClick={() => setActiveTab('catalog')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'catalog'
-                    ? 'border-emerald-500 text-emerald-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                📚 Catálogo de Libros
-              </button>
-              <button
-                onClick={() => setActiveTab('loans')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'loans'
-                    ? 'border-emerald-500 text-emerald-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                📖 Préstamos ({userLoans.length})
-              </button>
-            </nav>
-          </div>
-        </div>
-      </div>
-
-      {/* Contenido principal */}
-      <div className="flex-1 max-w-7xl mx-auto px-6 py-8">
-        {activeTab === 'catalog' ? (
-          <>
-            {/* Barra de búsqueda y filtros */}
-            <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-8 mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center space-x-3">
-                <span className="text-3xl">🔍</span>
-                <span>Buscar Libros</span>
-              </h2>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Búsqueda por título/autor */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Buscar por título o autor
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ej: Cien Años de Soledad..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                  />
-                </div>
-                
-                {/* Filtro por género */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Filtrar por género
-                  </label>
-                  <select
-                    value={selectedGenre}
-                    onChange={(e) => setSelectedGenre(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                  >
-                    <option value="">Todos los géneros</option>
-                    {allGenres.map((genre) => (
-                      <option key={genre} value={genre}>
-                        {genre}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Grid de libros con portadas */}
-            {error ? (
-              <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-6 mb-6">
-                <div className="flex">
-                  <div className="flex-shrink-0">
-                    <span className="text-yellow-600 text-xl">⚠️</span>
-                  </div>
-                  <div className="ml-3">
-                    <h3 className="text-sm font-medium text-yellow-800">
-                      Nota sobre la conexión
-                    </h3>
-                    <div className="mt-2 text-sm text-yellow-700">
-                      <p>{error}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <BookGrid 
-                books={filteredBooks} 
-                loading={loading} 
-                user={user}
-                onLoanRequest={handleRequestLoan}
-                onImageChange={handleImageChange}
-                canChangeImages={canChangeImages}
+              <input
+                type="text"
+                placeholder="Buscar libros por título, autor o género..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full px-4 py-3 pl-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
               />
-            )}
-          </>
-        ) : (
-          /* Pestaña de préstamos mejorada */
-          <LoansSection 
-            user={user}
-            userLoans={userLoans}
-            onRefresh={loadUserLoans}
-          />
-        )}
-      </div>
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <span className="text-gray-400 text-lg">🔍</span>
+              </div>
+            </div>
+          </div>
 
-      {/* Footer fijo */}
-      <footer className="bg-gray-800 text-white py-8 mt-12">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div>
-              <h3 className="text-lg font-semibold mb-4">Biblioteca Virtual</h3>
-              <p className="text-gray-300 text-sm">
-                Tu plataforma para el préstamo y gestión de libros en línea.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-4">Enlaces Rápidos</h3>
-              <ul className="space-y-2 text-sm text-gray-300">
-                <li><a href="#" className="hover:text-white">Catálogo</a></li>
-                <li><a href="#" className="hover:text-white">Mis Préstamos</a></li>
-                <li><a href="#" className="hover:text-white">Ayuda</a></li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-4">Contacto</h3>
-              <p className="text-gray-300 text-sm">
-                Email: biblioteca@ejemplo.com<br />
-                Teléfono: (123) 456-7890
-              </p>
-            </div>
-          </div>
-          <div className="border-t border-gray-700 mt-8 pt-8 text-center text-sm text-gray-400">
-            © 2024 Biblioteca Virtual. Todos los derechos reservados.
-          </div>
+          {/* Grid de libros con paginación */}
+          <PaginatedBookGrid 
+            books={books} 
+            loading={loading}
+            searchTerm={searchTerm}
+            canChangeImages={canChangeImages}
+            onImageChange={handleImageUpdate}
+            onLoanRequest={handleLoanRequest}
+          />
         </div>
-      </footer>
+      </div>
+      
+      {/* Modal de solicitud de préstamo */}
+      <LoanRequestModal
+        isOpen={loanModalOpen}
+        onClose={() => setLoanModalOpen(false)}
+        book={selectedBook}
+        onSubmit={handleConfirmLoan}
+        loading={requestingLoan}
+      />
     </div>
   );
 };

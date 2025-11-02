@@ -59,7 +59,6 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
   };
 
   const handleDelete = (id: string) => {
-    console.log('Eliminar libro:', id);
     // TODO: Implementar eliminación
   };
 
@@ -69,16 +68,28 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
       
       // Crear FormData para subir la imagen
       const formData = new FormData();
-      formData.append('coverImage', file);
+      formData.append('coverImage', file);  // Campo exacto que espera el backend
       
-      // Llamar a la API para actualizar la imagen
-      await booksApi.updateBookCover(bookId, formData);
+      const token = localStorage.getItem('token');
       
-      // Recargar libros para mostrar la nueva imagen
-      await refetch();
+      // Usar la ruta CORRECTA del backend: PUT /api/books/:id/cover
+      const response = await fetch(`http://localhost:5000/api/books/${bookId}/cover`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        },
+        body: formData
+      });
       
-      // Mostrar mensaje de éxito
-      alert('Imagen actualizada exitosamente');
+      if (response.ok) {
+        const result = await response.json();
+        // Recargar libros para mostrar la nueva imagen
+        await refetch();
+        alert('✅ Imagen actualizada exitosamente');
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.message || `Error ${response.status}`);
+      }
     } catch (error) {
       console.error('Error al actualizar imagen:', error);
       alert('Error al actualizar la imagen');
@@ -91,16 +102,6 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
   const canChangeImages = user?.role === 'admin' || 
                           user?.role === 'superadmin' || 
                           (user?.role === 'user' && user?.specialPermissions?.canChangeBookImages);
-  
-  // Debug: mostrar información del usuario y permisos
-  console.log('📸 BooksAdminPage - User info COMPLETO:', {
-    userCompleto: user,
-    role: user?.role,
-    specialPermissions: user?.specialPermissions,
-    canChangeImages,
-    tieneSpecialPermissions: !!user?.specialPermissions,
-    tieneCanChangeBookImages: user?.specialPermissions?.canChangeBookImages
-  });
 
   return (
     

@@ -164,14 +164,9 @@ const Sidebar: React.FC<SidebarProps> = ({ className = '', onClose, onCollapseCh
         return [
           {
             path: '/dashboard/user',
-            label: 'Inicio',
-            icon: LayoutDashboard,
-            exact: true
-          },
-          {
-            path: '/libros',
             label: 'Catálogo de Libros',
-            icon: BookOpen
+            icon: BookOpen,
+            exact: true
           },
           {
             path: '/mis-prestamos',

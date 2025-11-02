@@ -57,11 +57,10 @@ const EditPersonModal: React.FC<Props> = ({ isOpen, person, onClose, onSaved }) 
     
     try {
       const userData = {
-        username: userForm.username,
-        password: userForm.password,
+        personId: person._id,
         role: userForm.role,
-        personRef: person._id,
-        tipoPersona: form.tipoPersona || 'Estudiante'
+        customUsername: userForm.username,
+        password: userForm.password
       };
 
       const response = await createUser(userData);
@@ -73,11 +72,11 @@ const EditPersonModal: React.FC<Props> = ({ isOpen, person, onClose, onSaved }) 
           userInfo: {
             username: userForm.username,
             role: userForm.role,
-            userId: response.data._id
+            userId: response.data?.user?._id || 'temp-id'
           }
         };
         
-        onSaved(updatedPerson as Person);
+        onSaved(updatedPerson as any);
         setShowCreateUser(false);
         setUserForm({ username: '', password: '', role: 'user' });
       } else {

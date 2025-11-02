@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { authAPI } from '../api/auth';
+import { useUserContext } from '../contexts/UserContext';
 
 const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useUserContext();
   const [formData, setFormData] = useState({
     username: '',
     password: ''
@@ -43,50 +45,48 @@ const LoginPage = () => {
       
       if (response.success) {
         console.log('✅ Login was successful, proceeding with navigation...');
-        // Determinar el rol del usuario desde la respuesta
-        let userRole;
+        
+        // authAPI.login() ya guardó todo en localStorage
+        // Solo necesitamos navegar
+        
+        // Obtener datos del usuario para determinar el rol
+        let userData;
         
         if (response.data && response.data.user) {
-          userRole = response.data.user.role;
-          console.log('🎭 Role from response.data.user:', userRole);
+          userData = response.data.user;
         } else if (response.user) {
-          userRole = response.user.role;
-          console.log('🎭 Role from response.user:', userRole);
+          userData = response.user;
         }
         
-        if (userRole) {
-          console.log('🚀 Navigating to dashboard for role:', userRole);
-          // Redirigir según el rol del usuario
+        if (userData) {
+          // authAPI.login() ya guardó todo en localStorage
+          // Solo necesitamos navegar
+          
+          // FORZAR navegación completa del navegador
+          const userRole = userData.role;
+          
           switch (userRole) {
             case 'superadmin':
-              console.log('📍 Navigating to /dashboard/superadmin');
-              navigate('/dashboard/superadmin');
+              window.location.href = '/dashboard/superadmin';
               break;
             case 'admin':
-              navigate('/dashboard/admin');
+              window.location.href = '/dashboard/admin';
               break;
             case 'user':
-              navigate('/dashboard/user');
+              window.location.href = '/dashboard/user';
               break;
             default:
-              navigate('/dashboard');
+              window.location.href = '/dashboard';
           }
         } else {
-          console.log('❌ No se pudo determinar el rol del usuario');
-          console.log('- response.data:', response.data);
-          console.log('- response.user:', response.user);
-          setError('No se pudo determinar el rol del usuario');
+          setError('Error al obtener datos del usuario');
         }
       } else {
-        console.log('❌ Login was not successful');
-        console.log('- response.success:', response.success);
-        console.log('- response.message:', response.message);
         setError(response.message || 'Error en el inicio de sesión');
       }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Error de conexión. Intenta nuevamente.';
       setError(errorMessage);
-      console.error('Login error:', err);
     } finally {
       setLoading(false);
     }

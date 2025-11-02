@@ -1,16 +1,14 @@
 import { useState, useEffect } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { dashboardApi, type DashboardStats } from '../api';
 import { getUserActivity } from '../api/system';
 import CreateLoanModal from '../components/CreateLoanModal';
+import { useUserContext } from '../contexts/UserContext';
 import type { User, Person } from '../api/auth';
 
 interface AdminDashboardProps {
   user?: User | null;
   person?: Person | null;
-  setUser: Dispatch<SetStateAction<User | null>>;
-  setPerson: Dispatch<SetStateAction<Person | null>>;
   currentUserRole?: 'superadmin' | 'admin';
 }
 
@@ -100,7 +98,7 @@ const ActivityFeed = ({ activities }: { activities: DashboardStats['recentActivi
 );
 
 // Componente principal del Dashboard
-const AdminDashboard = ({ user, person, setUser, setPerson, currentUserRole = 'admin' }: AdminDashboardProps) => {
+const AdminDashboard = ({ user, person, currentUserRole = 'admin' }: AdminDashboardProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);

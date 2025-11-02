@@ -122,6 +122,71 @@ IMPORTANTE:
     document.body.removeChild(link);
   };
 
+  // Función para imprimir credenciales
+  const imprimirCredenciales = () => {
+    const contenido = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Credenciales de Acceso</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 20px; margin-bottom: 30px; }
+    .credencial { border: 1px solid #ddd; margin: 10px 0; padding: 15px; page-break-inside: avoid; }
+    .credencial h3 { color: #333; margin: 0 0 10px 0; }
+    .campo { margin: 5px 0; }
+    .campo strong { display: inline-block; width: 100px; }
+    .footer { margin-top: 30px; border-top: 1px solid #ddd; padding-top: 20px; font-size: 12px; color: #666; }
+    @media print {
+      body { margin: 10px; }
+      .credencial { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📚 CREDENCIALES DE ACCESO - BIBLIOTECA</h1>
+    <h2>Grado: ${grado || 'N/A'} ${grupo ? `- Grupo: ${grupo}` : ''}</h2>
+    <p>Fecha: ${new Date().toLocaleString('es-ES')}</p>
+    <p>Total de usuarios: ${credenciales.length}</p>
+  </div>
+
+  ${credenciales.map((cred, index) => `
+  <div class="credencial">
+    <h3>${index + 1}. ${cred.nombre}</h3>
+    <div class="campo"><strong>Documento:</strong> ${cred.documento}</div>
+    <div class="campo"><strong>Usuario:</strong> ${cred.username}</div>
+    <div class="campo"><strong>Contraseña:</strong> ${cred.password}</div>
+    <div class="campo"><strong>Grupo:</strong> ${cred.grupo}</div>
+    <div class="campo"><strong>Tipo:</strong> ${cred.tipoPersona}</div>
+  </div>
+  `).join('')}
+
+  <div class="footer">
+    <p><strong>IMPORTANTE:</strong></p>
+    <ul>
+      <li>Los usuarios deben cambiar su contraseña en el primer inicio de sesión</li>
+      <li>La contraseña inicial es el número de documento</li>
+      <li>Para cualquier problema contactar al administrador del sistema</li>
+    </ul>
+  </div>
+</body>
+</html>
+`;
+
+    const ventana = window.open('', '_blank');
+    if (ventana) {
+      ventana.document.write(contenido);
+      ventana.document.close();
+      ventana.focus();
+      setTimeout(() => {
+        ventana.print();
+        ventana.close();
+      }, 250);
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
@@ -208,6 +273,16 @@ IMPORTANTE:
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
             <span>Descargar TXT</span>
+          </button>
+          
+          <button
+            onClick={imprimirCredenciales}
+            className="flex items-center space-x-2 px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700 transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Imprimir</span>
           </button>
         </div>
 

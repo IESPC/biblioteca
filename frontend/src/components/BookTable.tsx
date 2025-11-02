@@ -9,20 +9,6 @@ interface BookTableProps {
 }
 
 const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete }) => {
-  // Log para debug de imágenes
-  useEffect(() => {
-    console.log('📊 === DEBUG DE LIBROS ===');
-    console.log('📚 Total libros:', books.length);
-    books.forEach((book, index) => {
-      console.log(`� Libro ${index + 1}:`, {
-        title: book.title,
-        coverImage: book.coverImage,
-        hasImage: !!book.coverImage,
-        fullUrl: book.coverImage ? `http://localhost:5000${book.coverImage}` : 'No image'
-      });
-    });
-  }, [books]);
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-8">
