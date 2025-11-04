@@ -12,6 +12,19 @@ const ensureInitialSuperAdmin = async () => {
       // Silenciar en producción
       if (process.env.NODE_ENV !== 'production') {
         console.log(`ℹ️ SuperAdministradores activos encontrados (${existingSuperAdmins}). No se creará uno nuevo.`);
+        
+        // Buscar y mostrar la información del superadmin maestro existente
+        const masterAdmin = await User.findOne({ isMasterSuperAdmin: true }).populate('personRef');
+        if (masterAdmin) {
+          console.log('---');
+          console.log('🔑 Datos del SuperAdministrador existente:');
+          console.log(`   Username: ${masterAdmin.username}`);
+          if (masterAdmin.personRef) {
+            console.log(`   Email: ${masterAdmin.personRef.email}`);
+          }
+          console.log('   Recuerda: La contraseña es la que está definida en tu variable de entorno SUPERADMIN_PASSWORD.');
+          console.log('---');
+        }
       }
       return;
     }
@@ -112,6 +125,7 @@ const ensureInitialSuperAdmin = async () => {
     if (process.env.NODE_ENV !== 'production') {
       console.log('🎉 SuperAdministrador inicial creado automáticamente');
       console.log(`   Username: ${user.username}`);
+      console.log(`   Password: ${SUPERADMIN_PASSWORD}`);
       console.log('   (Guarda esta información de forma segura).');
     }
   } catch (error) {
