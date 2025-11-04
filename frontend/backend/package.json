@@ -1,8 +1,0 @@
-{
-  "dependencies": {
-    "agenda": "^5.0.0",
-    "csv-parser": "^3.2.0",
-    "frontend": "file:..",
-    "multer": "^2.0.2"
-  }
-}
