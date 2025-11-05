@@ -1,9 +1,10 @@
 // Configuración de variables de entorno para el frontend
 // Solo las variables con prefijo VITE_ son accesibles en el navegador
+import { API_BASE_URL } from './api';
 
 export const config = {
   // API Configuration
-  API_URL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  API_URL: API_BASE_URL,
   
   // App Configuration
   APP_NAME: import.meta.env.VITE_APP_NAME || 'Sistema de Biblioteca',

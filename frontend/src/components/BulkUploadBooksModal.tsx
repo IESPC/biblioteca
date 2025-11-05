@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { buildApiUrl } from '../config/api';
 
 interface BulkUploadBooksModalProps {
   isOpen: boolean;
@@ -72,7 +73,7 @@ const BulkUploadBooksModal: React.FC<BulkUploadBooksModalProps> = ({
       formData.append('file', file);
 
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/books/upload-excel', {
+      const response = await fetch(buildApiUrl('/books/upload-excel'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`

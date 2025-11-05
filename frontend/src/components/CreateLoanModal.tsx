@@ -219,7 +219,7 @@ const CreateLoanModal: React.FC<CreateLoanModalProps> = ({ isOpen, onClose, onSu
                       className="p-4 hover:bg-blue-50 cursor-pointer border-b last:border-b-0 flex gap-3"
                     >
                       {book.coverImage ? (
-                        <img src={`http://localhost:5000${book.coverImage}`} alt={book.title} className="w-12 h-16 object-cover rounded" />
+                        <img src={`${buildMediaUrl("${book.coverImage}")}} alt={book.title} className="w-12 h-16 object-cover rounded" />
                       ) : (
                         <div className="w-12 h-16 bg-gray-200 rounded flex items-center justify-center">
                           <span className="text-2xl">📚</span>

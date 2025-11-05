@@ -171,7 +171,10 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute allowedRoles={['superadmin']}>
             <MainLayout showSidebar={true}>
-              <SuperAdminDashboard />
+              <SuperAdminDashboard 
+                user={user}
+                person={person}
+              />
             </MainLayout>
           </ProtectedRoute>
         }

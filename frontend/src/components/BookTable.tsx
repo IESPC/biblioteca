@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import type { Book } from '../api/books';
+import { buildMediaUrl } from '../config/api';
 
 interface BookTableProps {
   books: Book[];
@@ -55,7 +56,7 @@ const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete 
                     <div className="w-12 h-16 bg-gray-100 rounded flex items-center justify-center overflow-hidden">
                       {book.coverImage ? (
                         <img 
-                          src={`http://localhost:5000${book.coverImage}`}
+                          src={buildMediaUrl(book.coverImage)}
                           alt={`Portada de ${book.title}`}
                           className="w-full h-full object-cover"
                           onLoad={() => {
@@ -63,7 +64,7 @@ const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete 
                           }}
                           onError={(e) => {
                             console.log('❌ Error cargando imagen:', book.title);
-                            console.log('📸 URL de imagen:', `http://localhost:5000${book.coverImage}`);
+                            console.log('📸 URL de imagen:', buildMediaUrl(book.coverImage));
                             console.log('🔗 coverImage raw:', book.coverImage);
                             const target = e.target as HTMLImageElement;
                             target.style.display = 'none';

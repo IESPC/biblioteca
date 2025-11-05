@@ -18,7 +18,6 @@
   "dependencies": {
     "@googlemaps/react-wrapper": "^1.2.0",
     "@tailwindcss/vite": "^4.1.11",
-    "@types/react-router-dom": "^5.3.3",
     "cross-fetch": "^4.1.0",
     "lucide-react": "^0.552.0",
     "react": "^19.1.1",

@@ -2,6 +2,143 @@
 
 Sistema integral de gestión de biblioteca desarrollado como monorepo con **Node.js/Express** (backend) y **React/Vite** (frontend). Diseñado para gestionar libros, estudiantes, préstamos y generar reportes avanzados con funcionalidades inteligentes.
 
+## 🚀 Guía de Instalación Local
+
+### Requisitos Previos
+- Node.js (v18 o superior)
+- MongoDB (local o remoto)
+- npm o yarn
+
+### 1. Clonar el Repositorio
+```bash
+git clone <URL-del-repositorio>
+cd biblioteca
+```
+
+### 2. Instalar Dependencias
+
+#### Backend
+```bash
+cd backend
+npm install
+```
+
+#### Frontend
+```bash
+cd ../frontend
+npm install
+```
+
+### 3. Configurar Variables de Entorno
+
+#### Backend (.env)
+```bash
+cd backend
+cp .env.example .env
+```
+
+Editar el archivo `.env`:
+```env
+# Base de Datos
+MONGODB_URI=mongodb://localhost:27017/biblioteca
+
+# Servidor
+PORT=5000
+HOST=0.0.0.0
+NODE_ENV=development
+
+# Configuración de CORS
+FRONTEND_URL=http://localhost:3000
+ALLOWED_ORIGINS=http://localhost:3000,http://172.16.3.253:3000
+
+# JWT
+JWT_SECRET=tu_secreto_jwt_aqui
+JWT_EXPIRE=7d
+
+# Email (opcional)
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USER=tu_email@gmail.com
+EMAIL_PASS=tu_contraseña
+```
+
+#### Frontend (.env)
+```bash
+cd frontend
+```
+
+Crear el archivo `.env`:
+```env
+# API Configuration
+VITE_API_BASE_URL=/api
+
+# App Configuration
+VITE_APP_NAME=Sistema de Biblioteca
+VITE_NODE_ENV=development
+```
+
+### 4. Iniciar MongoDB
+
+#### Si tienes MongoDB instalado localmente:
+```bash
+# En Linux/macOS
+sudo systemctl start mongod
+
+# En Windows
+net start MongoDB
+```
+
+#### O usar MongoDB Atlas (nube):
+1. Ve a [MongoDB Atlas](https://www.mongodb.com/atlas)
+2. Crea una cuenta y un cluster gratuito
+3. Obtén tu cadena de conexión
+4. Actualiza `MONGODB_URI` en tu `.env`
+
+### 5. Ejecutar la Aplicación
+
+#### Iniciar el Backend
+```bash
+cd backend
+npm run dev
+```
+El backend estará disponible en: `http://localhost:5000`
+
+#### Iniciar el Frontend (en otra terminal)
+```bash
+cd frontend
+npm run dev
+```
+El frontend estará disponible en: `http://localhost:3000`
+
+### 6. Acceso desde Otros Dispositivos en la Red Local
+
+Para acceder desde otros dispositivos en la misma red:
+
+1. **Obtener tu IP local**:
+```bash
+# En Linux/macOS
+ip addr show | grep "inet " | grep -v 127.0.0.1
+
+# En Windows
+ipconfig | findstr "IPv4"
+```
+
+2. **Acceder desde otro dispositivo**:
+- Frontend: `http://[TU_IP_LOCAL]:3000`
+- Backend API: `http://[TU_IP_LOCAL]:5000`
+
+### 7. Configurar Firewall (si es necesario)
+
+#### Linux (UFW):
+```bash
+sudo ufw allow 3000/tcp
+sudo ufw allow 5000/tcp
+```
+
+#### Windows:
+- Abre el Firewall de Windows
+- Crea reglas de entrada para los puertos 3000 y 5000
+
 ## 🌟 Características Principales
 
 ### 🎯 Backend Completamente Funcional - MVP v1.0

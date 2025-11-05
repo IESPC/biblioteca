@@ -34,7 +34,7 @@ const LoanRequestModal: React.FC<LoanRequestModalProps> = ({
           <div className="flex items-start space-x-4 mb-4">
             {book.coverImage ? (
               <img 
-                src={`http://localhost:5000${book.coverImage}`}
+                src={`${buildMediaUrl("${book.coverImage}")}}
                 alt={book.title}
                 className="w-16 h-20 object-cover rounded"
               />

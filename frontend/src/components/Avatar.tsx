@@ -58,7 +58,7 @@ const Avatar: React.FC<AvatarProps> = ({
 
   // URL de la imagen de perfil
   const profileImageUrl = user?.profileImage 
-    ? `http://localhost:5000${user.profileImage}` 
+    ? `${import.meta.env.VITE_API_BASE_URL || '/api'}${user.profileImage}` 
     : null;
 
   // Debug para verificar si hay imagen

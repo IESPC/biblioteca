@@ -35,10 +35,10 @@ interface EstadoItem {
   cantidad: number;
 }
 
-const SuperAdminDashboard: React.FC = () => {
+const SuperAdminDashboard: React.FC<{ user?: User | null; person?: Person | null }> = ({ user: propUser, person: propPerson }) => {
   const location = useLocation();
-  const [user, setUser] = useState<User | null>(null);
-  const [person, setPerson] = useState<Person | null>(null);
+  const [user, setUser] = useState<User | null>(propUser || null);
+  const [person, setPerson] = useState<Person | null>(propPerson || null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +57,12 @@ const SuperAdminDashboard: React.FC = () => {
   }, [location]);
 
   useEffect(() => {
+    // Sincronizar los props con el estado local
+    if (propUser) setUser(propUser);
+    if (propPerson) setPerson(propPerson);
+  }, [propUser, propPerson]);
+
+  useEffect(() => {
     loadDashboardData();
   }, []);
 
@@ -66,18 +72,15 @@ const SuperAdminDashboard: React.FC = () => {
       setError(null);
 
       // Verificar que hay autenticación antes de cargar datos
-      const token = localStorage.getItem('token');
-      const user = localStorage.getItem('user');
-
-      console.log('🔍 Debug auth state:');
-      console.log('- Token in localStorage:', token ? 'exists' : 'missing');
-      console.log('- User in localStorage:', user ? 'exists' : 'missing');
-
-      if (!token) {
-        setError('No hay token de autenticación. Por favor, inicia sesión nuevamente.');
+      if (!user) {
+        setError('No hay usuario autenticado. Por favor, inicia sesión nuevamente.');
         setLoading(false);
         return;
       }
+
+      console.log('🔍 Debug auth state:');
+      console.log('- User in state:', user ? 'exists' : 'missing');
+      console.log('- Person in state:', person ? 'exists' : 'missing');
 
       // Cargar datos del usuario
       const currentUser = authAPI.getCurrentUser();
@@ -93,6 +96,7 @@ const SuperAdminDashboard: React.FC = () => {
       setPerson(currentPerson);
 
       // Cargar estadísticas solo si tenemos autenticación válida
+      const token = localStorage.getItem('token');
       console.log('Cargando estadísticas con token:', token ? 'disponible' : 'no disponible');
 
       const [personsStats, attendanceStats, spacesStats] = await Promise.all([

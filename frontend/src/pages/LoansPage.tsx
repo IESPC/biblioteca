@@ -405,7 +405,7 @@ const LoansPage: React.FC<LoansPageProps> = ({ user, person }) => {
                         <div className="flex items-center gap-3">
                           {loan.bookId?.coverImage ? (
                             <img 
-                              src={`http://localhost:5000${loan.bookId.coverImage}`}
+                              src={`${buildMediaUrl("${loan.bookId.coverImage}")}}
                               alt={loan.bookId?.title}
                               className="w-10 h-14 object-cover rounded"
                             />

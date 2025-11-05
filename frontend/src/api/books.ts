@@ -1,5 +1,5 @@
 // Configuración base de la API
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 // Función helper para hacer requests
 const apiRequest = async (endpoint: string, options: RequestInit = {}, timeout = 10000) => {

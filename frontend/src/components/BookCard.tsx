@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Camera } from 'lucide-react';
 import type { Book } from '../api/books';
+import { buildMediaUrl } from '../config/api';
 
 const BookCard: React.FC<{ 
   book: Book; 
@@ -48,7 +49,7 @@ const BookCard: React.FC<{
       >
         <img
           className="max-w-full max-h-full object-contain"
-          src={book.coverImage ? `http://localhost:5000${book.coverImage}` : 'https://placehold.co/192x270/E5E7EB/1F2937?text=Libro'}
+          src={book.coverImage ? buildMediaUrl(book.coverImage) : 'https://placehold.co/192x270/E5E7EB/1F2937?text=Libro'}
           alt={book.title}
         />
         

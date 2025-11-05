@@ -68,7 +68,7 @@ const EditBookModal: React.FC<EditBookModalProps> = ({
 
       // Configurar preview de imagen actual
       if (book.coverImage) {
-        setCoverPreview(`http://localhost:5000${book.coverImage}`);
+        setCoverPreview(`${buildMediaUrl("${book.coverImage}")});
       } else {
         setCoverPreview(null);
       }

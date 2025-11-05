@@ -12,10 +12,27 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    host: '0.0.0.0',  
+    host: '0.0.0.0',
+    strictPort: true,
     hmr: {
-      host: 'localhost',  // Mantén HMR solo en localhost
+      host: '172.16.3.253',
+      port: 3000,
+      protocol: 'ws',
       overlay: false
+    },
+    cors: true,
+    proxy: {
+      '/api': {
+        target: 'http://172.16.3.253:5000',
+        changeOrigin: true,
+        secure: false,
+        ws: true
+      },
+      '/uploads': {
+        target: 'http://172.16.3.253:5000',
+        changeOrigin: true,
+        secure: false
+      }
     }
   },
   build: {

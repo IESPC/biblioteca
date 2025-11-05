@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
+import { buildApiUrl } from '../config/api';
 
 interface UserData {
   user: any;
@@ -29,7 +30,7 @@ export const useUserData = (): UserData => {
       }
 
       // Obtener datos del usuario autenticado
-      const userResponse = await fetch('http://localhost:5000/api/auth/me', {
+      const userResponse = await fetch(buildApiUrl('/auth/me'), {
         headers: {
           'Authorization': `Bearer ${token}`
         }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { Book } from '../api/books';
+import { buildMediaUrl } from '../config/api';
 
 interface CompactBookCardProps {
   book: Book;
@@ -50,7 +51,7 @@ const CompactBookCard: React.FC<CompactBookCardProps> = ({
       <div className="relative aspect-[3/4] bg-gray-100 overflow-hidden">
         {book.coverImage && !imageError ? (
           <img
-            src={`http://localhost:5000${book.coverImage}`}
+            src={buildMediaUrl(book.coverImage)}
             alt={book.title}
             className={`w-full h-full object-cover transition-opacity duration-300 ${
               imageLoading ? 'opacity-0' : 'opacity-100'

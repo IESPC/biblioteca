@@ -37,25 +37,39 @@ const corsOptions = {
   origin: function (origin, callback) {
     // En desarrollo, permitir cualquier origen
     if (process.env.NODE_ENV !== 'production') {
+      console.log('✅ Modo desarrollo: Permitiendo cualquier origen');
       return callback(null, true);
     }
     
     // En producción, solo orígenes permitidos
     const allowedOrigins = process.env.ALLOWED_ORIGINS 
       ? process.env.ALLOWED_ORIGINS.split(',')
-      : [process.env.FRONTEND_URL || 'http://localhost:3000'];
-      
-    if (!origin || allowedOrigins.indexOf(origin) !== -1) {
-      callback(null, true);
+      : [
+          'http://localhost:3000',
+          'http://172.16.3.253:3000',
+          'http://localhost:5000',
+          'http://172.16.3.253:5000',
+          process.env.FRONTEND_URL
+        ].filter(Boolean);
+    
+    console.log('Origen de la petición:', origin);
+    console.log('Orígenes permitidos:', allowedOrigins);
+    
+    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.some(allowed => origin.startsWith(allowed))) {
+      console.log('✅ Origen permitido:', origin);
+      return callback(null, true);
     } else {
-      callback(new Error('No permitido por CORS'));
+      console.log('❌ Origen no permitido:', origin);
+      return callback(new Error('No permitido por CORS'));
     }
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-User-Role', 'X-User-Id'],
   exposedHeaders: ['Content-Range', 'X-Content-Range'],
-  maxAge: 600
+  maxAge: 600,
+  preflightContinue: false,
+  optionsSuccessStatus: 204
 };
 
 app.use(cors(corsOptions));
