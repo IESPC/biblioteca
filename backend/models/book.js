@@ -17,8 +17,8 @@ const BookSchema = new mongoose.Schema({
         type: String,
         required: [true, 'El ISBN es requerido'],
         trim: true,
-        // Simplificar temporalmente el regex del ISBN
-        match: [/^[0-9X\-\s]{10,17}$/, 'Por favor ingrese un ISBN válido (10-17 caracteres, números, X y guiones)']
+        // Permitir ISBN de 5 a 17 caracteres (libros antiguos pueden tener menos de 10)
+        match: [/^[0-9X\-\s]{5,17}$/, 'Por favor ingrese un ISBN válido (5-17 caracteres, números, X y guiones)']
     },
     genre: {
         type: [String],

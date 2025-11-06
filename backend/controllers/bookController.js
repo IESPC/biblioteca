@@ -228,6 +228,8 @@ const createBook = async (req, res) => {
         const copiesToCreate = Math.max(1, Math.min(100, parseInt(book.initialCopies) || 1));
         console.log('🔍 copiesToCreate final:', copiesToCreate);
         
+        let copiesCreatedCount = 0;
+        
         if (copiesToCreate > 0) {
             const copies = [];
             for (let i = 1; i <= copiesToCreate; i++) {
@@ -238,15 +240,15 @@ const createBook = async (req, res) => {
                     status: 'disponible',
                     isBorrowed: false,
                     userId: null,
-                    tipoPersona: null,
-                    loanStartDate: new Date(),
-                    dueDate: new Date()
+                    tipoPersona: null
+                    // NO agregar loanStartDate ni dueDate para copias disponibles
                 });
             }
             
             console.log(`💾 Insertando ${copies.length} copias...`);
             const result = await Loan.insertMany(copies);
-            console.log(`✅ ${result.length} copias creadas exitosamente`);
+            copiesCreatedCount = result.length;
+            console.log(`✅ ${copiesCreatedCount} copias creadas exitosamente`);
         } else {
             console.log('⚠️ No se crearán copias (copiesToCreate = 0)');
         }
@@ -266,7 +268,7 @@ const createBook = async (req, res) => {
                 title: book.title,
                 author: book.author,
                 isbn: book.isbn,
-                copiesCreated: copies.length,
+                copiesCreated: copiesCreatedCount,
                 genre: book.genre
             }
         });

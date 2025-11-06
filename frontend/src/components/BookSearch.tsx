@@ -86,15 +86,7 @@ const BookSearch: React.FC<BookSearchProps> = memo(({
     fetchGenres();
   }, [fetchGenres]);
 
-  // Auto-refresh de géneros cada 30 segundos
-  useEffect(() => {
-    const interval = setInterval(() => {
-      console.log('🔄 Auto-refresh de géneros...');
-      fetchGenres();
-    }, 30000); // 30 segundos
-
-    return () => clearInterval(interval);
-  }, [fetchGenres]);
+  // Auto-refresh eliminado - solo refresh manual o cuando creas un nuevo libro
 
   // Refresh cuando la página gana foco (después de modificar un libro)
   useEffect(() => {
