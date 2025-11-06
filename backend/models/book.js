@@ -145,9 +145,11 @@ BookSchema.methods.getAvailabilityInfo = async function() {
     const bookIds = booksWithSameIsbn.map(book => book._id);
     
     // Contar COPIAS REALES en la colección Loan para estos libros
+    // Excluir solicitudes pendientes y rechazadas que no son copias reales
     const totalCopies = await Loan.countDocuments({ 
         bookId: { $in: bookIds },
-        isActive: true 
+        isActive: true,
+        status: { $nin: ['pendiente', 'rechazado'] }  // Excluir solicitudes
     });
     
     // Si no hay copias en Loan, usar el número de libros como copias (compatibilidad con libros antiguos)
@@ -165,17 +167,19 @@ BookSchema.methods.getAvailabilityInfo = async function() {
     // Contar cuántas copias están prestadas actualmente
     let borrowedCount = 0;
     if (totalCopies > 0) {
-        // Si hay copias reales, contar las prestadas
+        // Si hay copias reales, contar las prestadas (excluir pendientes y rechazadas)
         borrowedCount = await Loan.countDocuments({ 
             bookId: { $in: bookIds },
             isBorrowed: true,
-            isActive: true 
+            isActive: true,
+            status: { $nin: ['pendiente', 'rechazado'] }  // Excluir solicitudes
         });
     } else {
         // Si no hay copias en Loan, contar préstamos directos (compatibilidad)
         borrowedCount = await Loan.countDocuments({ 
             bookId: { $in: bookIds },
-            isBorrowed: true 
+            isBorrowed: true,
+            status: { $nin: ['pendiente', 'rechazado'] }  // Excluir solicitudes
         });
     }
     

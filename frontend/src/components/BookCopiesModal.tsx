@@ -17,13 +17,15 @@ interface BookCopiesModalProps {
   onClose: () => void;
   book: Book | null;
   onCopiesUpdated: () => void;
+  userRole?: string;
 }
 
 const BookCopiesModal: React.FC<BookCopiesModalProps> = ({
   isOpen,
   onClose,
   book,
-  onCopiesUpdated
+  onCopiesUpdated,
+  userRole
 }) => {
   const [copies, setCopies] = useState<BookCopy[]>([]);
   const [loading, setLoading] = useState(false);
@@ -155,15 +157,29 @@ const BookCopiesModal: React.FC<BookCopiesModalProps> = ({
 
   // Eliminar copia
   const handleDeleteCopy = async (copy: BookCopy) => {
+    // Validar que solo superadmin puede eliminar copias
+    if (userRole !== 'superadmin') {
+      alert('❌ Solo los superadministradores pueden eliminar copias de libros');
+      return;
+    }
+
     if (copy.isBorrowed) {
       alert('❌ No se puede eliminar una copia que está prestada');
       return;
     }
 
+    // Pedir confirmación
     const confirmed = window.confirm(
-      `¿Estás seguro de que deseas eliminar la copia #${copy.copyNumber}? Esta acción no se puede deshacer.`
+      `¿Estás seguro de que deseas eliminar la copia #${copy.copyNumber}?\n\nEsta acción dará de baja la copia del sistema.`
     );
     if (!confirmed) return;
+
+    // Pedir motivo de baja (obligatorio)
+    const motivo = prompt('Por favor, ingresa el motivo de la baja de esta copia:');
+    if (!motivo || motivo.trim() === '') {
+      alert('❌ Debes ingresar un motivo para dar de baja la copia');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -171,13 +187,15 @@ const BookCopiesModal: React.FC<BookCopiesModalProps> = ({
       const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || '/api'}/books/copies/${copy._id}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${token}`
-        }
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ motivo: motivo.trim() })
       });
 
       const data = await response.json();
       if (data.success) {
-        alert('✅ Copia eliminada exitosamente');
+        alert(`✅ Copia #${copy.copyNumber} eliminada exitosamente\n\nMotivo: ${motivo}`);
         loadCopies();
         onCopiesUpdated();
       } else {
@@ -206,9 +224,9 @@ const BookCopiesModal: React.FC<BookCopiesModalProps> = ({
   const getStatusText = (status: string) => {
     switch (status) {
       case 'disponible': return '🟢 Disponible';
-      case 'prestado': return '🔵 Prestado';
-      case 'atrasado': return '🔴 Atrasado';
-      case 'devuelto': return '⚪ Devuelto';
+      case 'prestado': return '🔵 Prestado Actualmente';
+      case 'atrasado': return '🔴 Prestado (Atrasado)';
+      case 'devuelto': return '⚪ Devuelto (Histórico)';
       case 'dañado': return '🟡 Dañado';
       case 'perdido': return '🟣 Perdido';
       default: return status;
@@ -367,10 +385,11 @@ const BookCopiesModal: React.FC<BookCopiesModalProps> = ({
                           >
                             ✏️ Editar
                           </button>
-                          {!copy.isBorrowed && (
+                          {!copy.isBorrowed && userRole === 'superadmin' && (
                             <button
                               onClick={() => handleDeleteCopy(copy)}
                               className="px-3 py-1 bg-red-600 text-white rounded text-sm hover:bg-red-700"
+                              title="Eliminar copia (solo superadmin)"
                             >
                               🗑️ Eliminar
                             </button>

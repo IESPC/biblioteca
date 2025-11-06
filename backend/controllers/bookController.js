@@ -647,13 +647,34 @@ const getBookCopies = async (req, res) => {
             });
         }
 
-        // Obtener copias del libro
+        // Obtener todas las copias del libro (disponibles, prestadas, etc.)
+        // Excluir SOLO solicitudes pendientes, rechazadas y copias eliminadas
         const copies = await Loan.find({ 
             bookId: id,
-            isActive: true 
+            isActive: true,  // Solo copias activas (no eliminadas)
+            status: { $nin: ['pendiente', 'rechazado'] }  // Excluir solo solicitudes
         })
         .populate('userId', 'username')
         .sort({ copyNumber: 1 });
+
+        // Si hay copias sin copyNumber, asignarles números consecutivos
+        if (copies.length > 0) {
+            // Encontrar el máximo copyNumber existente
+            const maxCopyNumber = copies.reduce((max, copy) => {
+                return copy.copyNumber > max ? copy.copyNumber : max;
+            }, 0);
+            
+            let nextNumber = maxCopyNumber + 1;
+            
+            // Asignar números solo a las copias que no lo tienen
+            for (const copy of copies) {
+                if (!copy.copyNumber || copy.copyNumber === 0) {
+                    copy.copyNumber = nextNumber;
+                    await copy.save();
+                    nextNumber++;
+                }
+            }
+        }
 
         res.status(200).json({
             success: true,
@@ -689,10 +710,11 @@ const addBookCopies = async (req, res) => {
             });
         }
 
-        // Obtener el último número de copia
+        // Obtener el último número de copia (solo copias reales, no solicitudes)
         const lastCopy = await Loan.findOne({ 
             bookId: id,
-            isActive: true 
+            copyNumber: { $exists: true, $ne: null },
+            status: { $in: ['disponible', 'prestado', 'atrasado', 'devuelto', 'dañado', 'perdido'] }
         })
         .sort({ copyNumber: -1 })
         .select('copyNumber');
@@ -708,9 +730,8 @@ const addBookCopies = async (req, res) => {
                 status: 'disponible',
                 isBorrowed: false,
                 userId: null,
-                tipoPersona: null,
-                loanStartDate: new Date(),
-                dueDate: new Date()
+                tipoPersona: null
+                // NO incluir loanStartDate ni dueDate para copias disponibles
             });
         }
 

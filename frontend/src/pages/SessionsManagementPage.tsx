@@ -126,7 +126,7 @@ const SessionsManagementPage: React.FC = () => {
   const loadStats = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('${API_BASE_URL}/system/sessions/stats', {
+      const response = await fetch(`${API_BASE_URL}/system/sessions/stats`, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },

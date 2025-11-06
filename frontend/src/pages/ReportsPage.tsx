@@ -1,19 +1,14 @@
 import React, { useState, useEffect } from "react";
 import {
   FileText,
-  Download,
   Calendar,
   Users,
   BookOpen,
-  Activity,
   RefreshCw,
   BarChart3,
   AlertCircle,
-  Clock,
-  UserCheck,
   Book,
   Library,
-  FileDown,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useUserContext } from '../contexts/UserContext';
@@ -22,9 +17,6 @@ import {
   getUsersReport,
   getBooksReport,
   getLoansReport,
-  getSystemActivity,
-  exportReport,
-  getRealTimeStats,
 } from "../api/reports";
 
 interface SystemStats {
@@ -37,7 +29,7 @@ interface SystemStats {
     availabilityRate: number;
   };
   monthlyActivity: { _id: string; loans: number }[];
-  popularBooks: {
+  popularBooks: Array<{
     book: {
       title: string;
       author: string;
@@ -45,7 +37,7 @@ interface SystemStats {
       coverImage?: string;
     };
     loanCount: number;
-  }[];
+  }>;
   loanStatusDistribution: { _id: string; count: number }[];
   period: {
     from: string;
@@ -91,17 +83,25 @@ interface BookReport {
 interface LoanReport {
   _id: string;
   loanDate: string;
+  loanStartDate?: string;
+  createdAt?: string;
   dueDate: string;
   returnDate?: string;
   status: string;
   loanType: string;
-  user?: {
+  loanedBy?: string;
+  bookId?: {
+    title: string;
+    author: string;
+    isbn: string;
+  };
+  userId?: {
     username: string;
     role: string;
   };
-  person?: {
-    nombre1: string;
-    apellido1: string;
+  user?: {
+    username: string;
+    role: string;
   };
   book?: {
     title: string;
@@ -110,39 +110,23 @@ interface LoanReport {
   };
 }
 
-interface ActivityLog {
-  _id: string;
-  userId?: {
-    _id: string;
-    username: string;
-  };
-  action: string;
-  resource?: string;
-  timestamp: string;
-  details?: any;
+interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  pages: number;
 }
 
-interface ReportsPageProps {
-  user?: any;
-  person?: any;
-  setUser?: any;
-  setPerson?: any;
-}
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+interface ReportsPageProps {}
 
-const ReportsPage: React.FC<ReportsPageProps> = ({
-  user,
-  person,
-  setUser,
-  setPerson,
-}) => {
+const ReportsPage: React.FC<ReportsPageProps> = () => {
   const { user: authUser } = useUserContext();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [usersReport, setUsersReport] = useState<UserReport[]>([]);
   const [booksReport, setBooksReport] = useState<BookReport[]>([]);
   const [loansReport, setLoansReport] = useState<LoanReport[]>([]);
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
-  const [realTimeStats, setRealTimeStats] = useState<any>(null);
 
   const [selectedReport, setSelectedReport] = useState("overview");
   const [dateRange] = useState({
@@ -153,9 +137,10 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
   const [bookFilters] = useState({ genre: "", availability: "" });
   const [loanFilters] = useState({ status: "", type: "" });
 
-  const [usersPage] = useState(1);
+  const [usersPage, setUsersPage] = useState(1);
   const [booksPage] = useState(1);
   const [loansPage] = useState(1);
+  const [usersPagination, setUsersPagination] = useState<Pagination | null>(null);
 
   const reportTypes = [
     { id: "overview", name: "Vista General", icon: BarChart3 },
@@ -169,8 +154,8 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
 
   useEffect(() => {
     fetchStats();
-    fetchRealTimeStats();
-  }, [userRole]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fetchStats = async () => {
     try {
@@ -194,10 +179,13 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
         role: userFilters.role,
         status: userFilters.status,
       });
-      setUsersReport(response.data);
+      setUsersReport(Array.isArray(response.data) ? response.data : []);
+      setUsersPagination(response.pagination);
     } catch (error) {
       console.error("Error fetching users report:", error);
       toast.error("Error al cargar reporte de usuarios");
+      setUsersReport([]);
+      setUsersPagination(null);
     }
   };
 
@@ -209,10 +197,11 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
         genre: bookFilters.genre,
         availability: bookFilters.availability,
       });
-      setBooksReport(response.data);
+      setBooksReport(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error("Error fetching books report:", error);
       toast.error("Error al cargar reporte de libros");
+      setBooksReport([]);
     }
   };
 
@@ -224,49 +213,11 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
         status: loanFilters.status,
         type: loanFilters.type,
       });
-      setLoansReport(response.data);
+      setLoansReport(Array.isArray(response.data?.loans) ? response.data.loans : []);
     } catch (error) {
       console.error("Error fetching loans report:", error);
       toast.error("Error al cargar reporte de préstamos");
-    }
-  };
-
-  const fetchSystemActivity = async () => {
-    try {
-      const response = await getSystemActivity(userRole, 50);
-      setActivityLogs(response.data);
-    } catch (error) {
-      console.error("Error fetching system activity:", error);
-      toast.error("Error al cargar actividad del sistema");
-    }
-  };
-
-  const fetchRealTimeStats = async () => {
-    try {
-      const response = await getRealTimeStats(userRole);
-      setRealTimeStats(response.data);
-    } catch (error) {
-      console.error("Error fetching real-time stats:", error);
-    }
-  };
-
-  const handleExportReport = async (type: string) => {
-    try {
-      const response = await exportReport(type, 'excel', dateRange);
-
-      const blob = new Blob([response as any], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `reporte_${type}_${new Date().toISOString().split("T")[0]}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-      toast.success("Reporte exportado exitosamente");
-    } catch (error) {
-      console.error("Error exporting report:", error);
-      toast.error("Error al exportar el reporte");
+      setLoansReport([]);
     }
   };
 
@@ -274,8 +225,8 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
     if (selectedReport === "users") fetchUsersReport();
     if (selectedReport === "books") fetchBooksReport();
     if (selectedReport === "loans") fetchLoansReport();
-    if (selectedReport === "activity") fetchSystemActivity();
-  }, [selectedReport]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedReport, usersPage, booksPage, loansPage]);
 
   if (loading) {
     return (
@@ -305,7 +256,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
     );
   }
 
-  const StatCard = ({
+    const StatCard = ({
     title,
     value,
     icon: Icon,
@@ -314,7 +265,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
   }: {
     title: string;
     value: number;
-    icon: any;
+    icon: React.ElementType;
     color: string;
     change?: number;
   }) => (
@@ -430,6 +381,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">#</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Usuario</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rol</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Préstamos Totales</th>
@@ -437,8 +389,11 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {usersReport.map((user) => (
+                  {usersReport.map((user, index) => (
                     <tr key={user._id}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        {(usersPage - 1) * 20 + index + 1}
+                      </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div>
                           <div className="text-sm font-medium text-gray-900">{user.username}</div>
@@ -461,6 +416,33 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
                 </tbody>
               </table>
             </div>
+            {/* Paginación */}
+            {usersPagination && (
+              <div className="mt-4 flex items-center justify-between">
+                <div className="text-sm text-gray-700">
+                  Mostrando {(usersPage - 1) * 20 + 1} a {Math.min(usersPage * 20, usersPagination.total)} de {usersPagination.total} usuarios
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => setUsersPage(Math.max(1, usersPage - 1))}
+                    disabled={usersPage === 1}
+                    className="px-3 py-1 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Anterior
+                  </button>
+                  <span className="px-3 py-1 text-sm border border-gray-300 rounded-md bg-blue-50 text-blue-700">
+                    {usersPage} de {usersPagination.pages}
+                  </span>
+                  <button
+                    onClick={() => setUsersPage(Math.min(usersPagination.pages, usersPage + 1))}
+                    disabled={usersPage === usersPagination.pages}
+                    className="px-3 py-1 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -519,31 +501,48 @@ const ReportsPage: React.FC<ReportsPageProps> = ({
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Libro</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Usuario</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha Solicitud</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha Préstamo</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha Devolución</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aprobado por</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {loansReport.map((loan) => (
                     <tr key={loan._id}>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-gray-900">{loan.book?.title}</div>
-                        <div className="text-sm text-gray-500">{loan.book?.author}</div>
+                        <div className="text-sm font-medium text-gray-900">{loan.bookId?.title || 'Sin libro'}</div>
+                        <div className="text-sm text-gray-500">{loan.bookId?.author || ''}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {loan.user?.username}
+                        {loan.userId?.username || 'Sin usuario'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {new Date(loan.loanDate).toLocaleDateString()}
+                        {loan.createdAt ? new Date(loan.createdAt).toLocaleDateString() : 'N/A'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {new Date(loan.dueDate).toLocaleDateString()}
+                        {loan.loanStartDate ? new Date(loan.loanStartDate).toLocaleDateString() : 'Cancelado'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {loan.dueDate ? new Date(loan.dueDate).toLocaleDateString() : 'N/A'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
-                          {loan.status}
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                          loan.status === 'prestado' ? 'bg-green-100 text-green-800' :
+                          loan.status === 'devuelto' ? 'bg-blue-100 text-blue-800' :
+                          loan.status === 'disponible' ? 'bg-gray-100 text-gray-800' :
+                          loan.status === 'cancelado' ? 'bg-red-100 text-red-800' :
+                          'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {loan.status === 'disponible' ? 'Solicitado' : 
+                           loan.status === 'prestado' ? 'Activo' :
+                           loan.status === 'devuelto' ? 'Devuelto' :
+                           loan.status === 'cancelado' ? 'Cancelado' : loan.status}
                         </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {loan.loanedBy || 'Sistema'}
                       </td>
                     </tr>
                   ))}

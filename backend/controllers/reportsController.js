@@ -132,15 +132,16 @@ const getLoanReport = async (req, res) => {
     try {
         const { startDate, endDate, format = 'json' } = req.query;
 
-        if (!startDate || !endDate) {
-            return res.status(400).json({
-                success: false,
-                message: 'startDate y endDate son requeridos'
-            });
+        // Si no se proporcionan fechas, usar rango por defecto (últimos 6 meses)
+        let start, end;
+        if (!startDate && !endDate) {
+            end = new Date();
+            start = new Date();
+            start.setMonth(start.getMonth() - 6);
+        } else {
+            start = new Date(startDate);
+            end = new Date(endDate);
         }
-
-        const start = new Date(startDate);
-        const end = new Date(endDate);
 
         const loans = await Loan.find({
             loanStartDate: {
@@ -431,19 +432,13 @@ const getUsersReport = async (req, res) => {
         if (role) filters.role = role;
         if (status) filters.isActive = status === 'active';
         
-        // Obtener usuarios con préstamos
-        const users = await User.find(filters)
+        // Obtener TODOS los usuarios para ordenamiento global
+        const allUsers = await User.find(filters)
             .populate('personRef')
-            .populate({
-                path: 'loans',
-                match: { isBorrowed: true }
-            })
-            .sort({ createdAt: -1 })
-            .skip((page - 1) * limit)
-            .limit(parseInt(limit));
+            .sort({ createdAt: -1 });
         
-        // Contar préstamos por usuario
-        const usersWithStats = await Promise.all(users.map(async (user) => {
+        // Contar préstamos por usuario para todos
+        const usersWithStats = await Promise.all(allUsers.map(async (user) => {
             const loansCount = await Loan.countDocuments({ userId: user._id });
             const activeLoans = await Loan.countDocuments({ 
                 userId: user._id, 
@@ -457,11 +452,30 @@ const getUsersReport = async (req, res) => {
             };
         }));
         
-        const totalUsers = await User.countDocuments(filters);
+        // Ordenar por relevancia: usuarios con más préstamos totales primero
+        usersWithStats.sort((a, b) => {
+            // Primero: usuarios con más préstamos totales (descendente)
+            if (a.loansCount > b.loansCount) return -1;
+            if (b.loansCount > a.loansCount) return 1;
+            
+            // Segundo: usuarios con préstamos activos
+            if (a.activeLoans > 0 && b.activeLoans === 0) return -1;
+            if (b.activeLoans > 0 && a.activeLoans === 0) return 1;
+            
+            // Tercero: por fecha de creación (más antiguos primero)
+            return new Date(a.createdAt) - new Date(b.createdAt);
+        });
+        
+        // Aplicar paginación DESPUÉS de ordenar
+        const startIndex = (page - 1) * limit;
+        const endIndex = startIndex + parseInt(limit);
+        const paginatedUsers = usersWithStats.slice(startIndex, endIndex);
+        
+        const totalUsers = usersWithStats.length;
         
         res.status(200).json({
             success: true,
-            data: usersWithStats,
+            data: paginatedUsers,
             pagination: {
                 page: parseInt(page),
                 limit: parseInt(limit),

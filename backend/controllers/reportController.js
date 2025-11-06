@@ -209,8 +209,10 @@ const getUsersReport = async (req, res) => {
       {
         $lookup: {
           from: 'loans',
-          localField: '_id',
-          foreignField: 'userId',
+          let: { userId: '$_id' },
+          pipeline: [
+            { $match: { $expr: { $eq: ['$userId', '$$userId'] } } }
+          ],
           as: 'loans'
         }
       },
@@ -225,11 +227,11 @@ const getUsersReport = async (req, res) => {
           'person.nombre1': 1,
           'person.apellido1': 1,
           'person.tipoPersona': 1,
-          loansCount: { $size: '$loans' },
+          loansCount: { $size: { $ifNull: ['$loans', []] } },
           activeLoans: {
             $size: {
               $filter: {
-                input: '$loans',
+                input: { $ifNull: ['$loans', []] },
                 cond: { $eq: ['$$this.status', 'prestado'] }
               }
             }
@@ -360,6 +362,16 @@ const getLoansReport = async (req, res) => {
 
     let matchQuery = {};
 
+    // Si no se proporcionan fechas, usar rango por defecto (últimos 6 meses)
+    if (!startDate && !endDate) {
+      const sixMonthsAgo = new Date();
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+      matchQuery.loanDate = {
+        $gte: sixMonthsAgo,
+        $lte: new Date()
+      };
+    }
+
     // Filtrar según el rol
     if (userRole === 'admin') {
       // Los admin no ven préstamos de otros admin
@@ -373,7 +385,7 @@ const getLoansReport = async (req, res) => {
       matchQuery.dueDate = { $lt: new Date() };
     }
     if (startDate || endDate) {
-      matchQuery.loanDate = {};
+      if (!matchQuery.loanDate) matchQuery.loanDate = {};
       if (startDate) matchQuery.loanDate.$gte = new Date(startDate);
       if (endDate) matchQuery.loanDate.$lte = new Date(endDate);
     }

@@ -167,9 +167,11 @@ LoanSchema.methods.renewLoan = function(additionalDays = 7) {
 // Método para devolver libro
 LoanSchema.methods.returnBook = function(returnedBy = 'Sistema', notes = '') {
     this.isBorrowed = false;
-    this.status = 'devuelto';
+    this.status = 'disponible';  // ✅ Volver a disponible para que pueda prestarse otra vez
     this.returnDate = new Date();
     this.returnedBy = returnedBy;
+    this.userId = null;  // ✅ Limpiar el usuario
+    this.tipoPersona = null;  // ✅ Limpiar tipo de persona
     
     if (notes) {
         this.notes = this.notes ? `${this.notes}. ${notes}` : notes;

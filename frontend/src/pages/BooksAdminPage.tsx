@@ -70,8 +70,9 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
     setSelectedBook(null);
   };
 
-  const handleDelete = (id: string) => {
-    // TODO: Implementar eliminación
+    const handleDelete = (id: string) => {
+    // Eliminación se hace desde gestión de copias individuales
+    console.log('Delete moved to copies management');
   };
 
   const handleImageChange = async (bookId: string, file: File) => {
@@ -223,7 +224,6 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
               books={books} 
               loading={loading}
               onEdit={handleEdit}
-              onDelete={handleDelete}
               onManageCopies={handleManageCopies}
             />
           )}
@@ -259,6 +259,7 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
           onClose={() => setIsCopiesModalOpen(false)}
           book={selectedBook}
           onCopiesUpdated={handleCopiesUpdated}
+          userRole={user?.role}
         />
       </div>
     </div>
