@@ -125,16 +125,14 @@ BookSchema.methods.getAvailabilityInfo = async function() {
     const Book = mongoose.model('Book');
     const Loan = mongoose.model('Loan');
     
-    // Encontrar TODAS las copias con el mismo ISBN Y MISMO GRADO (libros educativos)
-    const allCopies = await Book.find({ 
+    // Encontrar TODOS los libros con el mismo ISBN Y MISMO GRADO (libros educativos)
+    const booksWithSameIsbn = await Book.find({ 
         isbn: this.isbn, 
-        grado: this.grado,  // Filtrar también por grado
+        grado: this.grado, // Filtrar también por grado
         isActive: true 
     }).select('_id');
     
-    const totalCopies = allCopies.length;
-    
-    if (totalCopies === 0) {
+    if (booksWithSameIsbn.length === 0) {
         return {
             totalCopies: 0,
             availableCopies: 0,
@@ -143,20 +141,57 @@ BookSchema.methods.getAvailabilityInfo = async function() {
         };
     }
     
-    // Obtener IDs de todas las copias
-    const copyIds = allCopies.map(copy => copy._id);
+    // Obtener IDs de todos los libros con mismo ISBN
+    const bookIds = booksWithSameIsbn.map(book => book._id);
     
-    // Contar cuántas están prestadas actualmente (usar flag isBorrowed para evitar conflictos de idioma)
-    const borrowedCount = await Loan.countDocuments({
-        bookId: { $in: copyIds },
-        isBorrowed: true
+    // Contar COPIAS REALES en la colección Loan para estos libros
+    const totalCopies = await Loan.countDocuments({ 
+        bookId: { $in: bookIds },
+        isActive: true 
     });
     
-    const availableCopies = totalCopies - borrowedCount;
+    // Si no hay copias en Loan, usar el número de libros como copias (compatibilidad con libros antiguos)
+    const finalTotalCopies = totalCopies > 0 ? totalCopies : booksWithSameIsbn.length;
+    
+    if (finalTotalCopies === 0) {
+        return {
+            totalCopies: 0,
+            availableCopies: 0,
+            borrowedCopies: 0,
+            isAvailable: false
+        };
+    }
+    
+    // Contar cuántas copias están prestadas actualmente
+    let borrowedCount = 0;
+    if (totalCopies > 0) {
+        // Si hay copias reales, contar las prestadas
+        borrowedCount = await Loan.countDocuments({ 
+            bookId: { $in: bookIds },
+            isBorrowed: true,
+            isActive: true 
+        });
+    } else {
+        // Si no hay copias en Loan, contar préstamos directos (compatibilidad)
+        borrowedCount = await Loan.countDocuments({ 
+            bookId: { $in: bookIds },
+            isBorrowed: true 
+        });
+    }
+    
+    const availableCopies = finalTotalCopies - borrowedCount;
+    
+    // Debug temporal
+    console.log(`📊 Disponibilidad para ISBN ${this.isbn}:`);
+    console.log(`  - Libros encontrados: ${booksWithSameIsbn.length}`);
+    console.log(`  - Copias en Loan: ${totalCopies}`);
+    console.log(`  - Total final: ${finalTotalCopies}`);
+    console.log(`  - Copias prestadas: ${borrowedCount}`);
+    console.log(`  - Copias disponibles: ${availableCopies}`);
     
     return {
-        totalCopies,
-        availableCopies,
+        totalCopies: finalTotalCopies,
+        availableCopies: availableCopies,
         borrowedCopies: borrowedCount,
         isAvailable: availableCopies > 0
     };

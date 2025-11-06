@@ -4,9 +4,11 @@ import type { UserUpdateData } from '../types';
 import EditUserModal from '../components/EditUserModal';
 import CreateUserModal from '../components/CreateUserModal';
 import UserPermissionsModal from '../components/UserPermissionsModal';
+import ViewUserModal from '../components/ViewUserModal';
 import Avatar from '../components/Avatar';
 import { getUsers, updateUser } from '../api/users';
 import { authAPI } from '../api/auth';
+import { API_BASE_URL } from '../config/api';
 import CreateUsersByGradeDashboardModal from '../components/CreateUsersByGradeDashboardModal';
 
 // Estilos CSS para la tabla
@@ -65,6 +67,11 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
   const [selectedUser, setSelectedUser] = useState<UserWithDetails | null>(null);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
 
+  // Estado para el modal de ver detalles
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [viewUser, setViewUser] = useState<UserWithDetails | null>(null);
+  const [viewPerson, setViewPerson] = useState<Person | null>(null);
+
   // Estado para creación por grado (solo SuperAdmin)
   const [showCreateByGradeModal, setShowCreateByGradeModal] = useState(false);
   
@@ -114,7 +121,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
         throw new Error('No hay token de autenticación');
       }
 
-      const response = await fetch('http://localhost:5000/api/users', {
+      const response = await fetch(`${API_BASE_URL}/users`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -208,6 +215,48 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
     }
   };
 
+  // Función para ver detalles del usuario
+  const handleViewUser = async (user: UserWithDetails) => {
+    try {
+      const userId = getUserId(user);
+      
+      // Si el usuario ya tiene datos de persona, usar esos
+      if (user.person) {
+        setViewUser(user);
+        setViewPerson(user.person);
+        setShowViewModal(true);
+        return;
+      }
+      
+      // Si no tiene datos de persona, cargarlos desde la API
+      const response = await getUsers();
+      if (response.success && response.data) {
+        const userWithPerson = response.data.find(u => {
+          const foundUserId = u._id;
+          return foundUserId === userId;
+        });
+        
+        if (userWithPerson && userWithPerson.person) {
+          // Adaptar el objeto persona para que tenga el campo id requerido por el tipo Person
+          const personaApi = userWithPerson.person;
+          const personaTyped: Person = { ...personaApi, id: (personaApi as any)._id || '' } as unknown as Person;
+          const updatedUser: UserWithDetails = {
+            ...user,
+            person: personaTyped
+          };
+          setViewUser(updatedUser);
+          setViewPerson(personaTyped);
+          setShowViewModal(true);
+        } else {
+          alert('No se pudieron cargar los datos de la persona');
+        }
+      }
+    } catch (error) {
+      console.error('Error al cargar datos del usuario:', error);
+      alert('Error al cargar los datos del usuario');
+    }
+  };
+
   // Función para guardar cambios del usuario
   const handleSaveUser = async (updates: UserUpdateData) => {
     if (!selectedUser) return;
@@ -244,7 +293,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
         const token = localStorage.getItem('token');
         const userId = getUserId(user);
         
-        const response = await fetch(`http://localhost:5000/api/users/${userId}/profile-image`, {
+        const response = await fetch(`${API_BASE_URL}/users/${userId}/profile-image`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${token}`
@@ -383,7 +432,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
           return;
         }
         
-        response = await fetch(`http://localhost:5000/api/users/${userId}`, {
+        response = await fetch(`${API_BASE_URL}/users/${userId}`, {
           method: 'DELETE',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -392,7 +441,7 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
         });
       } else {
         // Si está inactivo y lo queremos activar, usar restore
-        response = await fetch(`http://localhost:5000/api/users/${userId}/restore`, {
+        response = await fetch(`${API_BASE_URL}/users/${userId}/restore`, {
           method: 'PATCH',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -685,14 +734,22 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                       {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString('es-ES') : 'Nunca'}
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500">
-                      {new Date(user.createdAt).toLocaleDateString('es-ES')}
+                      {user.createdAt ? new Date(user.createdAt).toLocaleDateString('es-ES') : 'N/A'}
                     </td>
-                    <td className="px-3 py-3 whitespace-nowrap text-sm font-medium">
+                    <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500">
                       {isCurrentUser(userId) ? (
                         <div className="flex items-center gap-2">
-                          <span className="text-blue-600 text-xs font-medium">
+                          <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded font-medium">
                             🏷️ Tu usuario
                           </span>
+                          <button
+                            key={`view-btn-${userId}-${index}`}
+                            onClick={() => handleViewUser(user)}
+                            className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                            title="Ver detalles completos"
+                          >
+                            👁️ Ver
+                          </button>
                           {canEditUsers && (
                             <button
                               key={`edit-btn-${userId}-${index}`}
@@ -706,6 +763,16 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
                         </div>
                       ) : canPerformActionsOnUser(user) ? (
                         <div className="action-buttons">
+                          {/* View Details */}
+                          <button
+                            key={`view-btn-${userId}-${index}`}
+                            onClick={() => handleViewUser(user)}
+                            className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                            title="Ver detalles completos"
+                          >
+                            👁️ Ver
+                          </button>
+                          
                           {/* Toggle Status */}
                           <button
                             key={`toggle-btn-${userId}-${index}`}
@@ -907,6 +974,13 @@ const UserManagementPage: React.FC<UserManagementProps> = ({ currentUserRole }) 
           onClose={handleClosePermissionsModal}
           user={selectedUserForPermissions}
           onUpdate={handleUpdatePermissions}
+        />
+
+        <ViewUserModal
+          isOpen={showViewModal}
+          onClose={() => setShowViewModal(false)}
+          user={viewUser}
+          person={viewPerson}
         />
       </div>
     </>

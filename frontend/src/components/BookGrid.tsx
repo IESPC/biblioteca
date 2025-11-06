@@ -9,9 +9,10 @@ interface BookGridProps {
   onLoanRequest?: (bookId: string) => void;
   onImageChange?: (bookId: string, file: File) => void;
   canChangeImages?: boolean;
+  onManageCopies?: (book: Book) => void;
 }
 
-const BookGrid: React.FC<BookGridProps> = ({ books, loading = false, user, onLoanRequest, onImageChange, canChangeImages }) => {
+const BookGrid: React.FC<BookGridProps> = ({ books, loading = false, user, onLoanRequest, onImageChange, canChangeImages, onManageCopies }) => {
   if (loading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -53,6 +54,7 @@ const BookGrid: React.FC<BookGridProps> = ({ books, loading = false, user, onLoa
           onLoanRequest={onLoanRequest}
           onImageChange={onImageChange}
           canChangeImage={canChangeImages}
+          onManageCopies={onManageCopies}
         />
       ))}
     </div>

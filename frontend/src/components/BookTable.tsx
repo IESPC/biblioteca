@@ -7,9 +7,10 @@ interface BookTableProps {
   loading: boolean;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  onManageCopies?: (book: Book) => void;
 }
 
-const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete }) => {
+const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete, onManageCopies }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-8">
@@ -155,6 +156,17 @@ const BookTable: React.FC<BookTableProps> = ({ books, loading, onEdit, onDelete 
                   {/* Acciones - sticky right */}
                   <td className="px-2 py-2 sticky right-0 bg-white hover:bg-gray-50">
                     <div className="flex items-center space-x-2">
+                      {onManageCopies && (
+                        <button
+                          onClick={() => onManageCopies(book)}
+                          className="text-purple-600 hover:text-purple-800 transition-colors p-1 rounded hover:bg-purple-50"
+                          title="Gestionar copias"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                          </svg>
+                        </button>
+                      )}
                       <button
                         onClick={() => onEdit(book._id)}
                         className="text-blue-600 hover:text-blue-800 transition-colors p-1 rounded hover:bg-blue-50"

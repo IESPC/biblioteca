@@ -2,12 +2,8 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 // Función helper para hacer requests
-const apiRequest = async (endpoint: string, options: RequestInit = {}, timeout = 10000) => {
+const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
   const url = `${API_BASE_URL}${endpoint}`;
-  
-  // Crear AbortController para timeout
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeout);
   
   // No agregar Content-Type si el body es FormData
   const headers: Record<string, string> = {};
@@ -15,29 +11,64 @@ const apiRequest = async (endpoint: string, options: RequestInit = {}, timeout =
     headers['Content-Type'] = 'application/json';
   }
   
+  // Agregar token de autenticación si existe
+  const token = localStorage.getItem('token');
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  
   const config: RequestInit = {
     headers: {
       ...headers,
       ...options.headers,
     },
-    signal: controller.signal,
     ...options,
   };
 
   try {
     console.log('🌐 Fetching:', url);
+    console.log('🔑 Token exists:', !!token);
     const response = await fetch(url, config);
-    clearTimeout(timeoutId);
     
     console.log('✅ Response status:', response.status);
     
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      // Manejar diferentes códigos de estado
+      let errorMessage = `HTTP error! status: ${response.status}`;
+      
+      try {
+        const errorData = await response.json();
+        
+        if (response.status === 409) {
+          // Error de conflicto (ISBN duplicado)
+          errorMessage = errorData.message || 'Ya existe un libro con este ISBN';
+          if (errorData.existingBook) {
+            errorMessage += `\n\nLibro existente: "${errorData.existingBook.title}" por ${errorData.existingBook.author}`;
+          }
+          if (errorData.suggestion) {
+            errorMessage += `\n\n💡 Sugerencia: ${errorData.suggestion}`;
+          }
+        } else if (response.status === 400) {
+          errorMessage = errorData.message || 'Datos inválidos';
+        } else if (response.status === 401) {
+          errorMessage = 'No autorizado - Inicia sesión nuevamente';
+        } else if (response.status === 403) {
+          errorMessage = 'No tienes permisos para realizar esta acción';
+        } else if (response.status === 500) {
+          errorMessage = 'Error del servidor - Intenta nuevamente más tarde';
+        } else {
+          errorMessage = errorData.message || errorMessage;
+        }
+      } catch (parseError) {
+        // Si no se puede parsear el JSON, usar el mensaje genérico
+        console.warn('Could not parse error response JSON:', parseError);
+      }
+      
+      throw new Error(errorMessage);
     }
     
     return await response.json();
   } catch (error) {
-    clearTimeout(timeoutId);
     console.error('❌ API Request failed:', url, error);
     throw error;
   }

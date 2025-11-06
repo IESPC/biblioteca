@@ -75,15 +75,17 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
       });
       
       if (response.success) {
-        alert('Contraseña cambiada exitosamente. Por favor, inicia sesión nuevamente con tu nueva contraseña.');
+        alert('Contraseña cambiada exitosamente. Serás redirigido al inicio de sesión.');
         setFormData({
           currentPassword: '',
           newPassword: '',
           confirmPassword: ''
         });
         onClose();
-        // Opcionalmente, podrías cerrar sesión aquí para forzar un nuevo login
-        // window.location.href = '/login';
+        // Forzar cierre de sesión y redirección a login
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = '/login';
       }
     } catch (error: unknown) {
       console.error('Error al cambiar contraseña:', error);

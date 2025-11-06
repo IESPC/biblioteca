@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { Book } from '../api/books';
 import { updateBook } from '../api/books';
+import { buildMediaUrl } from '../config/api';
 
 interface EditBookModalProps {
   isOpen: boolean;
@@ -68,7 +69,7 @@ const EditBookModal: React.FC<EditBookModalProps> = ({
 
       // Configurar preview de imagen actual
       if (book.coverImage) {
-        setCoverPreview(`${buildMediaUrl("${book.coverImage}")});
+        setCoverPreview(buildMediaUrl(book.coverImage));
       } else {
         setCoverPreview(null);
       }
@@ -263,7 +264,7 @@ const EditBookModal: React.FC<EditBookModalProps> = ({
                     <input 
                       value={author}
                       onChange={(e) => updateAuthor(index, e.target.value)}
-                      placeholder={`Autor ${index + 1}`}
+                      placeholder={'Autor ' + (index + 1)}
                       className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     />
                     {authors.length > 1 && (

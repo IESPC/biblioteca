@@ -148,6 +148,7 @@ const AdminForm: React.FC<AdminFormProps> = ({
                 placeholder="Documento *"
                 autoComplete="off"
                 data-form-type="other"
+                translate="no"
                 className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500"
               />
             </div>

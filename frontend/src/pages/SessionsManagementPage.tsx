@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../config/api';
 
 interface Session {
   _id: string;
@@ -56,7 +57,7 @@ const SessionsManagementPage: React.FC = () => {
       params.append('page', filters.page.toString());
       params.append('limit', filters.limit.toString());
 
-      const response = await fetch(`http://localhost:5000/api/system/sessions?${params.toString()}`, {
+      const response = await fetch(`${API_BASE_URL}/system/sessions?${params.toString()}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -125,7 +126,7 @@ const SessionsManagementPage: React.FC = () => {
   const loadStats = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/system/sessions/stats', {
+      const response = await fetch('${API_BASE_URL}/system/sessions/stats', {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -157,7 +158,7 @@ const SessionsManagementPage: React.FC = () => {
 
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/system/sessions/${sessionId}/terminate`, {
+      const response = await fetch(`${API_BASE_URL}/system/sessions/${sessionId}/terminate`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

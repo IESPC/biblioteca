@@ -544,7 +544,12 @@ const getLoanHistory = async (req, res) => {
                 'borrowed,overdue': ['prestado', 'atrasado'],
                 'borrowed': 'prestado',
                 'returned': 'devuelto',
-                'overdue': 'atrasado'
+                'overdue': 'atrasado',
+                'pending': 'pendiente',
+                'active': 'prestado',
+                'pendiente': 'pendiente',  // Soporte directo para español
+                'activo': 'prestado',      // Soporte directo para español
+                'devuelto': 'devuelto'     // Soporte directo para español
             };
             
             if (status.includes(',')) {
@@ -555,7 +560,7 @@ const getLoanHistory = async (req, res) => {
         }
         
         // Construir filtros
-        let filters = {};
+        let filters = { isActive: true }; // Solo préstamos activos
         
         if (backendStatus) {
             filters.status = backendStatus;

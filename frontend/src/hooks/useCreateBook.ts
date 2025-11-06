@@ -25,12 +25,28 @@ export function useCreateBook(): UseCreateBookResult {
       const result = await booksApi.create(data);
       console.log('✅ Libro creado exitosamente:', result);
       setSuccess(true);
-    } catch (err) {
+    } catch (err: any) {
       console.error('❌ Error al crear libro:', err);
-      if (err instanceof Error) {
-        setError(err.message || 'Error al crear el libro');
+      
+      // Manejar específicamente errores de conflicto de ISBN
+      if (err.message && err.message.includes('ISBN')) {
+        if (err.message.includes('409') || err.message.includes('conflicto')) {
+          setError('⚠️ ' + err.message);
+        } else {
+          setError('📚 ' + err.message);
+        }
+      } else if (err.message && err.message.includes('400')) {
+        setError('❌ Datos inválidos: ' + err.message);
+      } else if (err.message && err.message.includes('401')) {
+        setError('🔒 No autorizado: Inicia sesión nuevamente');
+      } else if (err.message && err.message.includes('403')) {
+        setError('🚫 No tienes permisos para crear libros');
+      } else if (err.message && err.message.includes('500')) {
+        setError('💥 Error del servidor: Intenta nuevamente más tarde');
+      } else if (err instanceof Error) {
+        setError('❌ ' + (err.message || 'Error al crear el libro'));
       } else {
-        setError('Error al crear el libro');
+        setError('❌ Error al crear el libro');
       }
       throw err; // Re-lanzar el error para que se pueda manejar en el componente
     } finally {

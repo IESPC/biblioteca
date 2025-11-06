@@ -9,7 +9,8 @@ const BookCard: React.FC<{
   onLoanRequest?: (bookId: string) => void;
   onImageChange?: (bookId: string, file: File) => void;
   canChangeImage?: boolean;
-}> = ({ book, user, onLoanRequest, onImageChange, canChangeImage }) => {
+  onManageCopies?: (book: Book) => void;
+}> = ({ book, user, onLoanRequest, onImageChange, canChangeImage, onManageCopies }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isAvailable = book.availability?.availableCopies > 0;
   const statusClasses = isAvailable
@@ -125,6 +126,16 @@ const BookCard: React.FC<{
           {user && book.isActive && !isAvailable && (
             <button disabled className="w-full mt-3 bg-gray-300 text-gray-500 py-2 px-4 rounded-lg text-sm font-medium cursor-not-allowed">
               ❌ Sin copias disponibles
+            </button>
+          )}
+
+          {/* Botón de gestión de copias para admin */}
+          {user && (user.role === 'admin' || user.role === 'superadmin') && onManageCopies && (
+            <button
+              onClick={() => onManageCopies(book)}
+              className="w-full mt-2 bg-purple-600 text-white py-2 px-4 rounded-lg hover:bg-purple-700 transition-colors text-sm font-medium"
+            >
+              📋 Gestionar Copias
             </button>
           )}
         </div>

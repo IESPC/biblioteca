@@ -3,7 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const { processBookCover } = require('../middlewares/imageProcessor');
-const { protect } = require('../middlewares/authMiddleware');
+const { protect, roleRequired } = require('../middlewares/authMiddleware');
 const {
     getBooks,
     getBookById,
@@ -12,7 +12,11 @@ const {
     deleteBook,
     searchBooks,
     getBookAvailability,
-    createBulkBooks
+    createBulkBooks,
+    getBookCopies,
+    addBookCopies,
+    updateBookCopy,
+    deleteBookCopy
 } = require('../controllers/bookController');
 const {
     bulkUploadBooks,
@@ -106,9 +110,6 @@ const uploadExcel = multer({
     }
 });
 
-// Middleware de autenticación
-const { roleRequired } = require('../middlewares/authMiddleware');
-
 // @desc    Búsqueda avanzada de libros
 // @route   GET /api/books/search
 // @query   ?search=titulo&genre=ficcion&author=autor&publishedYear=2020&available=true&page=1&limit=20
@@ -119,13 +120,13 @@ router.get('/search', searchBooks);
 // @route   POST /api/books
 // @body    title, author, isbn, genre, publishedYear, location, initialCopies, (cover image file)
 // @access  Private
-router.post('/', upload.single('coverImage'), processBookCover, createBook);
+router.post('/', protect, roleRequired(['admin', 'superadmin']), upload.single('coverImage'), processBookCover, createBook);
 
 // @desc    Crear múltiples libros (importación masiva)
 // @route   POST /api/books/bulk
 // @body    [{ title, author, isbn, genre, publishedYear, location, initialCopies }, ...]
 // @access  Private
-router.post('/bulk', createBulkBooks);
+router.post('/bulk', protect, roleRequired(['admin', 'superadmin']), createBulkBooks);
 
 // @desc    Obtener disponibilidad específica de un libro
 // @route   GET /api/books/:id/availability
@@ -170,5 +171,25 @@ router.post('/upload-excel', protect, roleRequired(['admin','superadmin']), uplo
 // @route   GET /api/books/stats/summary
 // @access  Private
 router.get('/stats/summary', protect, roleRequired(['admin','superadmin']), getBooksStats);
+
+// @desc    Obtener copias de un libro
+// @route   GET /api/books/:id/copies
+// @access  Private
+router.get('/:id/copies', protect, roleRequired(['admin', 'superadmin']), getBookCopies);
+
+// @desc    Agregar copias a un libro
+// @route   POST /api/books/:id/copies
+// @access  Private
+router.post('/:id/copies', protect, roleRequired(['admin', 'superadmin']), addBookCopies);
+
+// @desc    Actualizar una copia
+// @route   PUT /api/books/copies/:copyId
+// @access  Private
+router.put('/copies/:copyId', protect, roleRequired(['admin', 'superadmin']), updateBookCopy);
+
+// @desc    Eliminar una copia
+// @route   DELETE /api/books/copies/:copyId
+// @access  Private
+router.delete('/copies/:copyId', protect, roleRequired(['admin', 'superadmin']), deleteBookCopy);
 
 module.exports = router;

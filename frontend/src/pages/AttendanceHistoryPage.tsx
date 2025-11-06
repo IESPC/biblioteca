@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { API_BASE_URL } from '../config/api';
 
 interface HistoryItem {
   id: string;
@@ -22,7 +23,7 @@ const AttendanceHistoryPage: React.FC = () => {
       const params = new URLSearchParams();
       if (startDate) params.append('fechaInicio', startDate);
       if (endDate) params.append('fechaFin', endDate);
-      const resp = await fetch(`http://localhost:5000/api/attendance/history?${params.toString()}&_t=${Date.now()}`, {
+      const resp = await fetch(`${API_BASE_URL}/attendance/history?${params.toString()}&_t=${Date.now()}`, {
         headers: { 'Authorization': token ? `Bearer ${token}` : '' }
       });
       const data = await resp.json();

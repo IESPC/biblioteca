@@ -762,7 +762,12 @@ const createAdminWithPerson = async (req, res) => {
             message: 'Administrador creado exitosamente',
             data: {
                 user: user.getUserInfo(),
-                person: person.getBasicInfo()
+                person: person.getBasicInfo(),
+                credentials: {
+                    username: adminData.username,
+                    password: adminData.password, // Contraseña proporcionada para mostrar al admin
+                    role: 'admin'
+                }
             }
         });
 
@@ -839,7 +844,12 @@ const createAdmin = async (req, res) => {
             message: 'Administrador creado exitosamente',
             data: {
                 user: user.getUserInfo(),
-                person: person.getBasicInfo()
+                person: person.getBasicInfo(),
+                credentials: {
+                    username: username,
+                    password: password, // Contraseña generada para mostrar al admin
+                    role: 'admin'
+                }
             }
         });
 
@@ -1238,12 +1248,30 @@ const createUserWithPerson = async (req, res) => {
         console.log('🔧 createUserWithPerson - Datos recibidos:', userData);
 
         // Validar datos requeridos
-        if (!userData.username || !userData.password || !userData.doc || !userData.nombre1 || !userData.apellido1 || !userData.role) {
+        if (!userData.doc || !userData.nombre1 || !userData.apellido1 || !userData.role) {
             console.log('🔧 createUserWithPerson - Faltan datos requeridos');
             return res.status(400).json({
                 success: false,
-                message: 'Username, password, documento, nombre, apellido y rol son requeridos'
+                message: 'Documento, nombre, apellido y rol son requeridos'
             });
+        }
+
+        // Generar username si no se proporciona
+        let username = userData.username;
+        if (!username) {
+            // Crear persona temporal para generar username
+            const tempPerson = {
+                nombre1: userData.nombre1,
+                apellido1: userData.apellido1
+            };
+            const baseUsername = `${userData.nombre1.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')}.${userData.apellido1.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')}`;
+            username = await User.generateUniqueUsername(baseUsername);
+        }
+
+        // Generar contraseña automáticamente si no se proporciona
+        let password = userData.password;
+        if (!password) {
+            password = User.generateRandomPassword();
         }
 
         // Validar rol solicitado
@@ -1300,8 +1328,8 @@ const createUserWithPerson = async (req, res) => {
         }
 
         // Verificar que no exista un usuario con ese username
-        console.log('🔧 createUserWithPerson - Buscando usuario con username:', userData.username);
-        const existingUser = await User.findOne({ username: userData.username.toLowerCase() });
+        console.log('🔧 createUserWithPerson - Buscando usuario con username:', username);
+        const existingUser = await User.findOne({ username: username.toLowerCase() });
         if (existingUser) {
             console.log('🔧 createUserWithPerson - Ya existe usuario con ese username');
             return res.status(400).json({
@@ -1352,8 +1380,8 @@ const createUserWithPerson = async (req, res) => {
         // Crear el usuario
         console.log('🔧 createUserWithPerson - Creando usuario...');
         const user = await User.create({
-            username: userData.username.toLowerCase(),
-            password: userData.password,
+            username: username.toLowerCase(),
+            password: password,
             role: userData.role,
             personRef: person._id,
             tipoPersona: person.tipoPersona,
@@ -1404,7 +1432,7 @@ const createUserWithPerson = async (req, res) => {
                 person: person.getBasicInfo(),
                 credentials: {
                     username: user.username,
-                    password: userData.password, // Contraseña sin hashear para mostrar
+                    password: password, // Contraseña generada o proporcionada para mostrar al admin
                     role: user.role
                 }
             }

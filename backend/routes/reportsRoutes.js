@@ -9,7 +9,8 @@ const {
     getBooksReport,
     getSystemActivity,
     runMaintenance,
-    getAutomaticReport
+    getAutomaticReport,
+    getRealTimeStats
 } = require('../controllers/reportsController');
 
 // Middleware de autenticación (comentado por ahora, se puede activar después)
@@ -62,5 +63,10 @@ router.get('/activity', getSystemActivity);
 // @route   GET /api/reports/automatic
 // @access  Private
 router.get('/automatic', getAutomaticReport);
+
+// @desc    Obtener estadísticas en tiempo real
+// @route   GET /api/reports/realtime
+// @access  Private
+router.get('/realtime', getRealTimeStats);
 
 module.exports = router;

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../config/api';
 import { useLocation } from 'react-router-dom';
 import { booksApi, type Book } from '../api/books';
 import loansApi from '../api/loans';
@@ -66,7 +67,7 @@ const UserDashboard = () => {
       setRequestingLoan(true);
       
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/loans', {
+      const response = await fetch('${API_BASE_URL}/loans', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -119,7 +120,7 @@ const UserDashboard = () => {
       const token = localStorage.getItem('token');
       console.log('🔐 Token:', token ? 'Presente' : 'Ausente');
       
-      const response = await fetch(`http://localhost:5000/api/books/${bookId}/cover`, {
+      const response = await fetch(`${API_BASE_URL}/books/${bookId}/cover`, {
         method: 'PUT',  // Método CORRECTO según backend
         headers: {
           'Authorization': `Bearer ${token}`

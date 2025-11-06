@@ -207,6 +207,24 @@ const loansApi = {
 
     return response.json();
   },
+
+  // Aprobar préstamo
+  approveLoan: async (loanId: string): Promise<{ success: boolean; message: string }> => {
+    const token = localStorage.getItem('token');
+    const response = await fetch(`${API_BASE_URL}/loans/${loanId}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error('Error al aprobar préstamo');
+    }
+
+    return response.json();
+  },
 };
 
 export default loansApi;

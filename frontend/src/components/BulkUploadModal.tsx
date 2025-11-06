@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { API_BASE_URL } from '../config/api';
 import { uploadPersonsBulk } from '../api/persons';
 import type { ApiResponse } from '../types';
 
@@ -118,7 +119,7 @@ const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClose, onUp
       const check = async () => {
         if (cancelPollingRef.current) return;
         attempts++;
-        const res = await fetch(`http://localhost:5000/api/persons/bulk/${id}/status`, {
+        const res = await fetch(`${API_BASE_URL}/persons/bulk/${id}/status`, {
           headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }
         });
         if (!res.ok) throw new Error('Error consultando estado');
@@ -200,7 +201,7 @@ const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClose, onUp
               <div className="mt-3">
                 {jobStatus === 'completed' && <div className="text-sm text-green-600">Carga completada correctamente.</div>}
                 {(jobStatus === 'failed' || jobStatus === 'finished_with_errors') && (
-                  <div className="text-sm text-red-600">La carga terminó con errores. <a className="underline" href={`http://localhost:5000/api/persons/bulk/${jobId}/report`}>Descargar reporte</a></div>
+                  <div className="text-sm text-red-600">La carga terminó con errores. <a className="underline" href={`${API_BASE_URL}/persons/bulk/${jobId}/report`}>Descargar reporte</a></div>
                 )}
               </div>
             )}

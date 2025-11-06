@@ -10,8 +10,14 @@ const getDashboard = async (req, res) => {
         const now = new Date();
         const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-        // Estadísticas generales
-        const totalBooks = await Book.countDocuments({ isActive: true });
+        // Estadísticas generales - AGRUPAR LIBROS por ISBN + GRADO como en /admin/libros
+        const booksAggregation = await Book.aggregate([
+            { $match: { isActive: true } },
+            { $group: { _id: { isbn: '$isbn', grado: '$grado' } } },
+            { $count: 'total' }
+        ]);
+        const totalBooks = booksAggregation[0]?.total || 0;
+        
         const totalUsers = await User.countDocuments({ isActive: true });
         const totalLoans = await Loan.countDocuments({});
 
@@ -489,14 +495,40 @@ const getBooksReport = async (req, res) => {
             }
         }
         
-        // Obtener libros con estadísticas de préstamos
-        const books = await Book.find(filters)
-            .sort({ createdAt: -1 })
-            .skip((page - 1) * limit)
-            .limit(parseInt(limit));
+        // AGRUPAR libros por ISBN + GRADO como en /admin/libros
+        const aggregation = [
+            { $match: filters },
+            {
+                $group: {
+                    _id: { isbn: '$isbn', grado: '$grado' },
+                    // Tomar el primer libro como representante del grupo
+                    book: { $first: '$$ROOT' },
+                    // Contar total de copias en este grupo
+                    totalCopies: { $sum: 1 }
+                }
+            },
+            {
+                $replaceRoot: {
+                    newRoot: {
+                        $mergeObjects: ['$book', { _groupedCopies: '$totalCopies' }]
+                    }
+                }
+            },
+            { $sort: { title: 1, grado: 1 } }
+        ];
         
-        // Contar préstamos por libro
-        const booksWithStats = await Promise.all(books.map(async (book) => {
+        // Aplicar paginación
+        const skip = (page - 1) * limit;
+        const paginatedAggregation = [
+            ...aggregation,
+            { $skip: skip },
+            { $limit: parseInt(limit) }
+        ];
+        
+        const groupedBooks = await Book.aggregate(paginatedAggregation);
+        
+        // Contar préstamos por libro y preparar datos finales
+        const booksWithStats = await Promise.all(groupedBooks.map(async (book) => {
             const loansCount = await Loan.countDocuments({ bookId: book._id });
             const activeLoans = await Loan.countDocuments({ 
                 bookId: book._id, 
@@ -504,14 +536,25 @@ const getBooksReport = async (req, res) => {
             });
             
             return {
-                ...book.toObject(),
+                ...book,
                 loansCount,
                 activeLoans,
                 totalTimesLoaned: loansCount
             };
         }));
         
-        const totalBooks = await Book.countDocuments(filters);
+        // Contar total de grupos únicos (ISBN + GRADO)
+        const totalAggregation = await Book.aggregate([
+            { $match: filters },
+            {
+                $group: {
+                    _id: { isbn: '$isbn', grado: '$grado' }
+                }
+            },
+            { $count: 'total' }
+        ]);
+        
+        const totalBooks = totalAggregation[0]?.total || 0;
         
         res.status(200).json({
             success: true,
@@ -520,7 +563,8 @@ const getBooksReport = async (req, res) => {
                 page: parseInt(page),
                 limit: parseInt(limit),
                 total: totalBooks,
-                pages: Math.ceil(totalBooks / limit)
+                pages: Math.ceil(totalBooks / limit),
+                note: `Mostrando libros únicos por ISBN + Grado. Total copias individuales: ${await Book.countDocuments(filters)}`
             }
         });
         
@@ -568,6 +612,66 @@ const getSystemActivity = async (req, res) => {
     }
 };
 
+// Obtener estadísticas en tiempo real
+const getRealTimeStats = async (req, res) => {
+  try {
+    const userRole = req.headers['x-user-role'] || 'user';
+
+    let matchQuery = {};
+    if (userRole === 'admin') {
+      matchQuery = { 'user.role': 'user' };
+    }
+
+    const [
+      activeUsersNow,
+      loansToday,
+      returnsToday,
+      newUsersToday
+    ] = await Promise.all([
+      User.countDocuments({ 
+        lastLogin: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        ...(userRole === 'admin' && [{ role: 'user' }])
+      }),
+      Loan.countDocuments({ 
+        loanDate: { 
+          $gte: new Date(new Date().setHours(0, 0, 0, 0)),
+          $lt: new Date(new Date().setHours(23, 59, 59, 999))
+        }
+      }),
+      Loan.countDocuments({ 
+        returnDate: { 
+          $gte: new Date(new Date().setHours(0, 0, 0, 0)),
+          $lt: new Date(new Date().setHours(23, 59, 59, 999))
+        }
+      }),
+      User.countDocuments({ 
+        createdAt: { 
+          $gte: new Date(new Date().setHours(0, 0, 0, 0)),
+          $lt: new Date(new Date().setHours(23, 59, 59, 999))
+        },
+        ...(userRole === 'admin' && [{ role: 'user' }])
+      })
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        activeUsersNow,
+        loansToday,
+        returnsToday,
+        newUsersToday,
+        timestamp: new Date()
+      }
+    });
+  } catch (error) {
+    console.error('Error en getRealTimeStats:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al obtener estadísticas en tiempo real'
+    });
+  }
+};
+
 module.exports = {
     getDashboard,
     getLoanReport,
@@ -578,5 +682,6 @@ module.exports = {
     getBooksReport,
     getSystemActivity,
     runMaintenance,
-    getAutomaticReport
+    getAutomaticReport,
+    getRealTimeStats
 };

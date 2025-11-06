@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../config/api';
 import type { Dispatch, SetStateAction } from 'react';
 import BookTable from '../components/BookTable';
 import BookGrid from '../components/BookGrid';
 import CreateBookModal from '../components/CreateBookModal';
 import EditBookModal from '../components/EditBookModal';
 import BulkUploadBooksModal from '../components/BulkUploadBooksModal';
+import BookCopiesModal from '../components/BookCopiesModal';
 import { useBooks } from '../hooks/useBooks';
 import { booksApi } from '../api/books';
 import type { User, Person } from '../api/auth';
@@ -23,6 +25,7 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
+  const [isCopiesModalOpen, setIsCopiesModalOpen] = useState(false);
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('grid');
@@ -43,6 +46,15 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
 
   const handleBookUpdated = async () => {
     await refetch(); // Recargar libros después de actualizar uno
+  };
+
+  const handleManageCopies = (book: Book) => {
+    setSelectedBook(book);
+    setIsCopiesModalOpen(true);
+  };
+
+  const handleCopiesUpdated = async () => {
+    await refetch(); // Recargar libros después de actualizar copias
   };
 
   const handleEdit = (id: string) => {
@@ -73,7 +85,7 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
       const token = localStorage.getItem('token');
       
       // Usar la ruta CORRECTA del backend: PUT /api/books/:id/cover
-      const response = await fetch(`http://localhost:5000/api/books/${bookId}/cover`, {
+      const response = await fetch(`${API_BASE_URL}/books/${bookId}/cover`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -204,6 +216,7 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
               user={user}
               onImageChange={handleImageChange}
               canChangeImages={canChangeImages}
+              onManageCopies={handleManageCopies}
             />
           ) : (
             <BookTable 
@@ -211,6 +224,7 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
               loading={loading}
               onEdit={handleEdit}
               onDelete={handleDelete}
+              onManageCopies={handleManageCopies}
             />
           )}
           
@@ -238,6 +252,13 @@ const BooksAdminPage: React.FC<BooksAdminPageProps> = ({ user, person, setUser, 
             setIsBulkUploadOpen(false);
             refetch(); // Refrescar la lista de libros
           }}
+        />
+
+        <BookCopiesModal 
+          isOpen={isCopiesModalOpen}
+          onClose={() => setIsCopiesModalOpen(false)}
+          book={selectedBook}
+          onCopiesUpdated={handleCopiesUpdated}
         />
       </div>
     </div>

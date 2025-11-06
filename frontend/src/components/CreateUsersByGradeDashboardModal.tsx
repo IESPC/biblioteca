@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../config/api';
 import { getPersons } from '../api/persons';
 import type { Person } from '../types';
 import { useNotificationHelpers } from '../hooks/useNotificationHelpers';
@@ -104,7 +105,7 @@ const CreateUsersByGradeDashboardModal: React.FC<CreateUsersByGradeDashboardModa
       console.log('🔄 [FRONTEND DEBUG] Enviando datos:', requestData);
       console.log(`🔄 [FRONTEND DEBUG] Personas que deberían crearse según frontend: ${personasPorCrear}`);
 
-      const response = await fetch('http://localhost:5000/api/auth/create-users-by-grade', {
+      const response = await fetch('${API_BASE_URL}/auth/create-users-by-grade', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

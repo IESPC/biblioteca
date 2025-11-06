@@ -10,6 +10,7 @@ const {
     getPersonsByGrade,
     searchPersons,
     getPersonsStats,
+    getPersonsWithAccount,
     getPersonsWithoutAccount
 } = require('../controllers/personController');
 const { protect, roleRequired } = require('../middlewares/authMiddleware');
@@ -41,6 +42,7 @@ router.get('/search', protect, searchPersons);
 
 // Rutas para administradores
 router.get('/stats', protect, roleRequired(['admin', 'superadmin']), getPersonsStats);
+router.get('/with-account', protect, roleRequired(['admin', 'superadmin']), getPersonsWithAccount);
 router.get('/without-account', protect, roleRequired(['admin', 'superadmin']), getPersonsWithoutAccount);
 router.get('/by-grade/:grado', protect, roleRequired(['admin', 'superadmin']), getPersonsByGrade);
 

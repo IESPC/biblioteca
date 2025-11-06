@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { Person } from '../types';
+import CredentialsDisplay from './CredentialsDisplay';
 import { createUser, createUserWithPerson } from '../api/users';
 import { usePersonSearch } from '../hooks/usePersonSearch';
 
@@ -22,6 +23,15 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>('existing');
   const [loading, setLoading] = useState(false);
+
+  // Estado para mostrar credenciales
+  const [showCredentials, setShowCredentials] = useState(false);
+  const [credentials, setCredentials] = useState<{
+    username: string;
+    password: string;
+    role: string;
+    personName?: string;
+  } | null>(null);
 
   // Usar el hook de búsqueda reutilizable para personas sin cuenta
   const {
@@ -187,18 +197,17 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
           successMessage = `🔧 Administrador creado: ${response.data.credentials.username}`;
         }
 
-        // Mostrar credenciales
-        alert(
-          `${successMessage}\n\n` +
-          `👤 Usuario: ${response.data.credentials.username}\n` +
-          `🔑 Contraseña: ${response.data.credentials.password}\n` +
-          `🎭 Rol: ${response.data.credentials.role}\n\n` +
-          '⚠️ Guarda estas credenciales, la contraseña no se mostrará nuevamente.'
-        );
+        // Mostrar credenciales en el modal especializado
+        setCredentials({
+          username: response.data.credentials.username,
+          password: response.data.credentials.password,
+          role: response.data.credentials.role,
+          personName: selectedPerson ? `${selectedPerson.nombre1} ${selectedPerson.apellido1}` : undefined
+        });
+        setShowCredentials(true);
 
         onSuccess(successMessage);
         resetForms();
-        onClose();
       }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Error al crear usuario';
@@ -249,18 +258,17 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
           successMessage = `🔧 Administrador y persona creados: ${response.data.credentials.username}`;
         }
 
-        // Mostrar credenciales
-        alert(
-          `${successMessage}\n\n` +
-          `👤 Usuario: ${response.data.credentials.username}\n` +
-          `🔑 Contraseña: ${response.data.credentials.password}\n` +
-          `🎭 Rol: ${response.data.credentials.role}\n\n` +
-          '⚠️ Guarda estas credenciales, la contraseña no se mostrará nuevamente.'
-        );
+        // Mostrar credenciales en el modal especializado
+        setCredentials({
+          username: response.data.credentials.username,
+          password: response.data.credentials.password,
+          role: response.data.credentials.role,
+          personName: `${newUserData.nombre1} ${newUserData.apellido1}`
+        });
+        setShowCredentials(true);
 
         onSuccess(successMessage);
         resetForms();
-        onClose();
       }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Error al crear usuario y persona';
@@ -570,6 +578,7 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
                       onChange={(e) => setNewUserData({...newUserData, doc: e.target.value})}
                       className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       required
+                      translate="no"
                     />
                   </div>
                   <div>
@@ -792,6 +801,21 @@ const CreateUserModal: React.FC<CreateUserModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Modal de Credenciales */}
+      {showCredentials && credentials && (
+        <CredentialsDisplay
+          username={credentials.username}
+          password={credentials.password}
+          role={credentials.role}
+          personName={credentials.personName}
+          onClose={() => {
+            setShowCredentials(false);
+            setCredentials(null);
+            onClose();
+          }}
+        />
+      )}
     </div>
   );
 };

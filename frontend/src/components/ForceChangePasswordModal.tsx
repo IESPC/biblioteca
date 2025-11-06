@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { API_BASE_URL } from '../config/api';
 
 interface ForceChangePasswordModalProps {
   isOpen: boolean;
@@ -45,7 +46,7 @@ const ForceChangePasswordModal: React.FC<ForceChangePasswordModalProps> = ({
       setLoading(true);
       const token = localStorage.getItem('token');
 
-      const response = await fetch('http://localhost:5000/api/auth/change-password', {
+      const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

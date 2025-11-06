@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { API_BASE_URL } from '../config/api';
 import { useUserData } from '../hooks/useUserData';
 import MainLayout from '../components/MainLayout';
 import Avatar from '../components/Avatar';
@@ -40,7 +41,7 @@ const ProfilePage: React.FC = () => {
     try {
       setSaving(true);
       
-      const response = await fetch(`http://localhost:5000/api/persons/${person._id}`, {
+      const response = await fetch(`${API_BASE_URL}/persons/${person._id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -94,7 +95,7 @@ const ProfilePage: React.FC = () => {
       formData.append('profileImage', file);
 
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/users/${user?._id}/profile-image`, {
+      const response = await fetch(`${API_BASE_URL}/users/${user?._id}/profile-image`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`

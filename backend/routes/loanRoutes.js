@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const Loan = require('../models/loan');
 const {
     createLoan,
     returnBook,
@@ -41,6 +42,30 @@ router.post('/create-copies', protect, roleRequired(['admin', 'superadmin']), cr
 // @access  Private
 router.get('/user/:userId', protect, getLoansByUser);
 
+// @desc    Obtener conteo de préstamos pendientes
+// @route   GET /api/loans/pending-count
+// @access  Private (Admin/SuperAdmin)
+router.get('/pending-count', protect, roleRequired(['admin', 'superadmin']), async (req, res) => {
+    try {
+        const count = await Loan.countDocuments({ 
+            status: 'pendiente', 
+            isActive: true 
+        });
+        
+        res.status(200).json({
+            success: true,
+            data: count
+        });
+    } catch (error) {
+        console.error('Error en pending-count:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al obtener conteo de pendientes',
+            error: error.message
+        });
+    }
+});
+
 // @desc    Obtener historial completo de préstamos con filtros
 // @route   GET /api/loans
 // @query   ?page=1&limit=50&status=prestado&startDate=2024-01-01&endDate=2024-12-31&bookId=id&userId=id&tipoPersona=Estudiante
@@ -53,7 +78,7 @@ router.get('/', protect, roleRequired(['admin', 'superadmin']), getLoanHistory);
 // @access  Private
 router.post('/', protect, createLoan);
 
-// @desc    Aprobar una solicitud de préstamo
+// @desc    Aprobar préstamo (solo admin/superadmin)
 // @route   PUT /api/loans/:id/approve
 // @access  Private (Admin/SuperAdmin)
 router.put('/:id/approve', protect, roleRequired(['admin', 'superadmin']), approveLoan);

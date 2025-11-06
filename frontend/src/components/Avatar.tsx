@@ -1,4 +1,5 @@
 import React from 'react';
+import { API_BASE_URL } from '../config/api';
 
 interface AvatarProps {
   user?: {
@@ -58,7 +59,7 @@ const Avatar: React.FC<AvatarProps> = ({
 
   // URL de la imagen de perfil
   const profileImageUrl = user?.profileImage 
-    ? `${import.meta.env.VITE_API_BASE_URL || '/api'}${user.profileImage}` 
+    ? `${API_BASE_URL}${user.profileImage}` 
     : null;
 
   // Debug para verificar si hay imagen

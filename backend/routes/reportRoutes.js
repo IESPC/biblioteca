@@ -30,7 +30,7 @@ router.get('/loans', roleRequired(['admin', 'superadmin']), getLoansReport);
 router.get('/activity', roleRequired(['superadmin']), getSystemActivity);
 
 // Estadísticas en tiempo real
-router.get('/realtime', roleRequired(['admin', 'superadmin']), getRealTimeStats);
+router.get('/realtime', getRealTimeStats);
 
 // Exportar reportes
 router.get('/export/:reportType', roleRequired(['admin', 'superadmin']), exportReport);

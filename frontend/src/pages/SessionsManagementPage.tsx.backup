@@ -230,7 +230,6 @@ const SessionsManagementPage: React.FC = () => {
   };
 
   return (
-    <MainLayout showSidebar={true}>
     <div className="min-h-screen bg-gray-50">
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -241,7 +240,7 @@ const SessionsManagementPage: React.FC = () => {
               <h1 className="text-3xl font-bold text-gray-900">🔐 Gestión de Sesiones</h1>
               <p className="text-gray-600 mt-2">Monitoreo y control de sesiones activas del sistema</p>
             </div>
-    </MainLayout>
+    
             <div className="flex space-x-3">
               <button
                 onClick={() => {
@@ -260,11 +259,11 @@ const SessionsManagementPage: React.FC = () => {
                 ← Volver
               </button>
             </div>
-    </MainLayout>
+    
           </div>
-    </MainLayout>
+    
         </div>
-    </MainLayout>
+    
 
         {/* Estadísticas */}
         {stats && (
@@ -273,29 +272,29 @@ const SessionsManagementPage: React.FC = () => {
               <div className="text-sm text-gray-600">Total Sesiones</div>
               <div className="text-2xl font-bold text-blue-600">{stats.totalSessions}</div>
             </div>
-    </MainLayout>
+    
             <div className="bg-white p-4 rounded-lg shadow border-l-4 border-green-500">
               <div className="text-sm text-gray-600">Sesiones Activas</div>
               <div className="text-2xl font-bold text-green-600">{stats.activeSessions}</div>
             </div>
-    </MainLayout>
+    
             <div className="bg-white p-4 rounded-lg shadow border-l-4 border-red-500">
               <div className="text-sm text-gray-600">SuperAdmin</div>
               <div className="text-2xl font-bold text-red-600">{stats.superadminSessions}</div>
             </div>
-    </MainLayout>
+    
             <div className="bg-white p-4 rounded-lg shadow border-l-4 border-blue-500">
               <div className="text-sm text-gray-600">Admin</div>
               <div className="text-2xl font-bold text-blue-600">{stats.adminSessions}</div>
             </div>
-    </MainLayout>
+    
             <div className="bg-white p-4 rounded-lg shadow border-l-4 border-green-500">
               <div className="text-sm text-gray-600">Usuarios</div>
               <div className="text-2xl font-bold text-green-600">{stats.userSessions}</div>
             </div>
-    </MainLayout>
+    
           </div>
-    </MainLayout>
+    
         )}
 
         {/* Filtros */}
@@ -314,7 +313,7 @@ const SessionsManagementPage: React.FC = () => {
                 <option value="user">👤 Usuario</option>
               </select>
             </div>
-    </MainLayout>
+    
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
@@ -328,7 +327,7 @@ const SessionsManagementPage: React.FC = () => {
                 <option value="false">🔴 Inactivas</option>
               </select>
             </div>
-    </MainLayout>
+    
 
             <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">Buscar</label>
@@ -348,13 +347,13 @@ const SessionsManagementPage: React.FC = () => {
                   🔍 Buscar
                 </button>
               </div>
-    </MainLayout>
+    
             </div>
-    </MainLayout>
+    
           </div>
-    </MainLayout>
+    
         </div>
-    </MainLayout>
+    
 
         {/* Tabla de Sesiones */}
         <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -363,12 +362,12 @@ const SessionsManagementPage: React.FC = () => {
               <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
               <p className="text-gray-600 mt-4">Cargando sesiones...</p>
             </div>
-    </MainLayout>
+    
           ) : sessions.length === 0 ? (
             <div className="p-12 text-center text-gray-500">
               No se encontraron sesiones activas
             </div>
-    </MainLayout>
+    
           ) : (
             <>
               <div className="overflow-x-auto">
@@ -393,7 +392,7 @@ const SessionsManagementPage: React.FC = () => {
                             <span className="font-medium">{session.username}</span>
                             <span className="text-xs text-gray-500">{session.personName}</span>
                           </div>
-    </MainLayout>
+    
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border ${getRoleColor(session.userRole)}`}>
@@ -410,7 +409,7 @@ const SessionsManagementPage: React.FC = () => {
                               </span>
                             )}
                           </div>
-    </MainLayout>
+    
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-600 max-w-xs truncate">
                           {formatUserAgent(session.userAgent)}
@@ -420,7 +419,7 @@ const SessionsManagementPage: React.FC = () => {
                             <div>{new Date(session.loginTime).toLocaleDateString()}</div>
                             <div className="font-medium">{new Date(session.loginTime).toLocaleTimeString()}</div>
                           </div>
-    </MainLayout>
+    
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
                           {formatDuration(session.loginTime, session.lastActivity)}
@@ -444,14 +443,14 @@ const SessionsManagementPage: React.FC = () => {
                               🚫 Terminar
                             </button>
                           </div>
-    </MainLayout>
+    
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-    </MainLayout>
+    
 
               {/* Paginación */}
               {pagination && pagination.totalPaginas > 1 && (
@@ -459,7 +458,7 @@ const SessionsManagementPage: React.FC = () => {
                   <div className="text-sm text-gray-700">
                     Mostrando {((pagination.pagina - 1) * pagination.limite) + 1} - {Math.min(pagination.pagina * pagination.limite, pagination.total)} de {pagination.total}
                   </div>
-    </MainLayout>
+    
                   <div className="flex space-x-2">
                     <button
                       onClick={() => setFilters({ ...filters, page: filters.page - 1 })}
@@ -479,18 +478,15 @@ const SessionsManagementPage: React.FC = () => {
                       Siguiente →
                     </button>
                   </div>
-    </MainLayout>
+    
                 </div>
-    </MainLayout>
+    
               )}
             </>
           )}
         </div>
-    </MainLayout>
       </div>
-    </MainLayout>
     </div>
-    </MainLayout>
   );
 };
 

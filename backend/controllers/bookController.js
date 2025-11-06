@@ -162,12 +162,22 @@ const createBook = async (req, res) => {
         
         // Verificar ISBN duplicado
         console.log('🔍 Verificando ISBN duplicado...');
-        const bookExists = await Book.findOne({ isbn: isbn.toString().trim() });
+        const bookExists = await Book.findOne({ 
+            isbn: isbn.toString().trim(),
+            isActive: true 
+        });
         if (bookExists) {
-            console.log('❌ ISBN duplicado encontrado');
-            return res.status(400).json({
+            console.log('❌ ISBN duplicado encontrado:', bookExists._id);
+            return res.status(409).json({ // 409 Conflict es más apropiado que 400
                 success: false,
-                message: 'Ya existe un libro con este ISBN'
+                message: 'Ya existe un libro activo con este ISBN',
+                existingBook: {
+                    id: bookExists._id,
+                    title: bookExists.title,
+                    author: bookExists.author,
+                    isbn: bookExists.isbn
+                },
+                suggestion: 'Puedes editar el libro existente o verificar si es un título diferente'
             });
         }
         
@@ -200,22 +210,34 @@ const createBook = async (req, res) => {
         
         // Crear copias iniciales
         console.log(`📋 Creando ${book.initialCopies} copias iniciales...`);
-        const copies = [];
-        for (let i = 1; i <= book.initialCopies; i++) {
-            copies.push({
-                bookId: book._id,
-                copyNumber: i,
-                status: 'disponible',
-                isBorrowed: false,
-                userId: null,
-                tipoPersona: null,
-                loanStartDate: new Date(),
-                dueDate: new Date()
-            });
-        }
+        console.log('🔍 book.initialCopies valor:', book.initialCopies, 'tipo:', typeof book.initialCopies);
         
-        await Loan.insertMany(copies);
-        console.log(`✅ ${copies.length} copias creadas exitosamente`);
+        // Validar y asegurar que sea un número
+        const copiesToCreate = Math.max(1, Math.min(100, parseInt(book.initialCopies) || 1));
+        console.log('🔍 copiesToCreate final:', copiesToCreate);
+        
+        if (copiesToCreate > 0) {
+            const copies = [];
+            for (let i = 1; i <= copiesToCreate; i++) {
+                console.log(`📝 Creando copia ${i}`);
+                copies.push({
+                    bookId: book._id,
+                    copyNumber: i,
+                    status: 'disponible',
+                    isBorrowed: false,
+                    userId: null,
+                    tipoPersona: null,
+                    loanStartDate: new Date(),
+                    dueDate: new Date()
+                });
+            }
+            
+            console.log(`💾 Insertando ${copies.length} copias...`);
+            const result = await Loan.insertMany(copies);
+            console.log(`✅ ${result.length} copias creadas exitosamente`);
+        } else {
+            console.log('⚠️ No se crearán copias (copiesToCreate = 0)');
+        }
 
         // Registrar log de creación de libro
         await Log.crear({
@@ -599,6 +621,242 @@ const createBulkBooks = async (req, res) => {
     }
 };
 
+// Obtener copias de un libro
+const getBookCopies = async (req, res) => {
+    try {
+        const { id } = req.params;
+        
+        // Verificar que el libro existe
+        const book = await Book.findById(id);
+        if (!book) {
+            return res.status(404).json({
+                success: false,
+                message: 'Libro no encontrado'
+            });
+        }
+
+        // Obtener copias del libro
+        const copies = await Loan.find({ 
+            bookId: id,
+            isActive: true 
+        })
+        .populate('userId', 'username')
+        .sort({ copyNumber: 1 });
+
+        res.status(200).json({
+            success: true,
+            copies: copies,
+            totalCopies: copies.length
+        });
+
+    } catch (error) {
+        console.error('Error obteniendo copias:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al obtener copias del libro',
+            error: error.message
+        });
+    }
+};
+
+// Agregar copias a un libro
+const addBookCopies = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { numberOfCopies = 1 } = req.body;
+
+        // Validar número de copias
+        const copiesToAdd = Math.max(1, Math.min(50, parseInt(numberOfCopies) || 1));
+
+        // Verificar que el libro existe
+        const book = await Book.findById(id);
+        if (!book) {
+            return res.status(404).json({
+                success: false,
+                message: 'Libro no encontrado'
+            });
+        }
+
+        // Obtener el último número de copia
+        const lastCopy = await Loan.findOne({ 
+            bookId: id,
+            isActive: true 
+        })
+        .sort({ copyNumber: -1 })
+        .select('copyNumber');
+
+        const nextCopyNumber = (lastCopy?.copyNumber || 0) + 1;
+
+        // Crear nuevas copias
+        const newCopies = [];
+        for (let i = 0; i < copiesToAdd; i++) {
+            newCopies.push({
+                bookId: id,
+                copyNumber: nextCopyNumber + i,
+                status: 'disponible',
+                isBorrowed: false,
+                userId: null,
+                tipoPersona: null,
+                loanStartDate: new Date(),
+                dueDate: new Date()
+            });
+        }
+
+        const createdCopies = await Loan.insertMany(newCopies);
+
+        // Registrar log
+        await Log.crear({
+            tipo: 'INFO',
+            categoria: 'BOOK',
+            accion: 'BOOK_COPIES_ADDED',
+            descripcion: `Agregadas ${copiesToAdd} copia(s) al libro "${book.title}"`,
+            usuario: req.user.id,
+            usuarioNombre: req.user.username,
+            ip: req.ip,
+            userAgent: req.get('User-Agent'),
+            datos: {
+                bookId: id,
+                copiesAdded: copiesToAdd,
+                newCopyNumbers: createdCopies.map(c => c.copyNumber)
+            }
+        });
+
+        res.status(201).json({
+            success: true,
+            message: `${copiesToAdd} copia(s) agregada(s) exitosamente`,
+            copiesAdded: copiesToAdd,
+            newCopies: createdCopies
+        });
+
+    } catch (error) {
+        console.error('Error agregando copias:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al agregar copias',
+            error: error.message
+        });
+    }
+};
+
+// Actualizar una copia
+const updateBookCopy = async (req, res) => {
+    try {
+        const { copyId } = req.params;
+        const { status, notes } = req.body;
+
+        // Verificar que la copia existe
+        const copy = await Loan.findById(copyId);
+        if (!copy) {
+            return res.status(404).json({
+                success: false,
+                message: 'Copia no encontrada'
+            });
+        }
+
+        // Actualizar copia
+        const updateData = {};
+        if (status) updateData.status = status;
+        if (notes !== undefined) updateData.notes = notes;
+
+        const updatedCopy = await Loan.findByIdAndUpdate(
+            copyId,
+            updateData,
+            { new: true }
+        ).populate('bookId', 'title author');
+
+        // Registrar log
+        await Log.crear({
+            tipo: 'INFO',
+            categoria: 'BOOK',
+            accion: 'BOOK_COPY_UPDATED',
+            descripcion: `Actualizada copia #${copy.copyNumber} del libro "${copy.bookId?.title}"`,
+            usuario: req.user.id,
+            usuarioNombre: req.user.username,
+            ip: req.ip,
+            userAgent: req.get('User-Agent'),
+            datos: {
+                copyId: copyId,
+                copyNumber: copy.copyNumber,
+                bookId: copy.bookId,
+                updateData: updateData
+            }
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'Copia actualizada exitosamente',
+            copy: updatedCopy
+        });
+
+    } catch (error) {
+        console.error('Error actualizando copia:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al actualizar copia',
+            error: error.message
+        });
+    }
+};
+
+// Eliminar una copia
+const deleteBookCopy = async (req, res) => {
+    try {
+        const { copyId } = req.params;
+
+        // Verificar que la copia existe
+        const copy = await Loan.findById(copyId);
+        if (!copy) {
+            return res.status(404).json({
+                success: false,
+                message: 'Copia no encontrada'
+            });
+        }
+
+        // No permitir eliminar copias prestadas
+        if (copy.isBorrowed) {
+            return res.status(400).json({
+                success: false,
+                message: 'No se puede eliminar una copia que está prestada'
+            });
+        }
+
+        // Soft delete de la copia
+        copy.isActive = false;
+        copy.status = 'eliminado';
+        await copy.save();
+
+        // Registrar log
+        await Log.crear({
+            tipo: 'INFO',
+            categoria: 'BOOK',
+            accion: 'BOOK_COPY_DELETED',
+            descripcion: `Eliminada copia #${copy.copyNumber} del libro "${copy.bookId?.title}"`,
+            usuario: req.user.id,
+            usuarioNombre: req.user.username,
+            ip: req.ip,
+            userAgent: req.get('User-Agent'),
+            datos: {
+                copyId: copyId,
+                copyNumber: copy.copyNumber,
+                bookId: copy.bookId
+            }
+        });
+
+        res.status(200).json({
+            success: true,
+            message: 'Copia eliminada exitosamente'
+        });
+
+    } catch (error) {
+        console.error('Error eliminando copia:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error al eliminar copia',
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     getBooks,
     getBookById,
@@ -607,7 +865,11 @@ module.exports = {
     deleteBook,
     searchBooks,
     getBookAvailability,
-    createBulkBooks
+    createBulkBooks,
+    getBookCopies,
+    addBookCopies,
+    updateBookCopy,
+    deleteBookCopy
 };
 
 

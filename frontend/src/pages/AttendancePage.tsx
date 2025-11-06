@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { API_BASE_URL } from '../config/api';
 import type { Dispatch, SetStateAction } from 'react';
 import type { User, Person } from '../api/auth';
 
@@ -138,7 +139,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
     setLoadingFilters(true);
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/persons?tipoPersona=Estudiante&limit=1000', {
+      const response = await fetch('${API_BASE_URL}/persons?tipoPersona=Estudiante&limit=1000', {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         }
@@ -197,7 +198,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
       setLoadingQuickSearch(true);
       setSearchActiveTerm(q);
       const token = localStorage.getItem('token');
-      const resp = await fetch(`http://localhost:5000/api/persons/search?query=${encodeURIComponent(q)}&search=${encodeURIComponent(q)}&tipoPersona=Estudiante&limit=20&_t=${Date.now()}` , {
+      const resp = await fetch(`${API_BASE_URL}/persons/search?query=${encodeURIComponent(q)}&search=${encodeURIComponent(q)}&tipoPersona=Estudiante&limit=20&_t=${Date.now()}` , {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
           'Cache-Control': 'no-cache'
@@ -247,7 +248,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
     try {
       setProcessingAction(true);
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/attendance/bulk-checkin', {
+      const response = await fetch('${API_BASE_URL}/attendance/bulk-checkin', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -282,7 +283,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(
-        `http://localhost:5000/api/attendance/group/${selectedGrado}/${selectedGrupo}?date=${selectedDate}&_t=${Date.now()}`,
+        `${API_BASE_URL}/attendance/group/${selectedGrado}/${selectedGrupo}?date=${selectedDate}&_t=${Date.now()}`,
         {
           headers: {
             'Authorization': token ? `Bearer ${token}` : '',
@@ -323,7 +324,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(
-        `http://localhost:5000/api/attendance/present-by-grade/${selectedGrado}?date=${selectedDate}&_t=${Date.now()}`,
+        `${API_BASE_URL}/attendance/present-by-grade/${selectedGrado}?date=${selectedDate}&_t=${Date.now()}`,
         {
           headers: {
             'Authorization': token ? `Bearer ${token}` : '',
@@ -356,7 +357,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(
-        `http://localhost:5000/api/attendance/active?_t=${Date.now()}`,
+        `${API_BASE_URL}/attendance/active?_t=${Date.now()}`,
         {
           headers: {
             'Authorization': token ? `Bearer ${token}` : '',
@@ -430,7 +431,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
     setProcessingAction(true);
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/attendance/bulk-checkin', {
+      const response = await fetch('${API_BASE_URL}/attendance/bulk-checkin', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -483,7 +484,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
     setProcessingAction(true);
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/attendance/bulk-checkout', {
+      const response = await fetch('${API_BASE_URL}/attendance/bulk-checkout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -531,7 +532,7 @@ const AttendancePage: React.FC<AttendancePageProps> = ({ user, person, setUser, 
     setProcessingAction(true);
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/attendance/bulk-checkout', {
+      const response = await fetch('${API_BASE_URL}/attendance/bulk-checkout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

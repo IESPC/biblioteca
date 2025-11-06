@@ -556,6 +556,59 @@ const getPersonsStats = async (req, res) => {
 // @desc    Obtener personas sin cuenta de usuario
 // @route   GET /api/persons/without-account
 // @access  Private (Admin/SuperAdmin)
+const getPersonsWithAccount = async (req, res) => {
+    try {
+        const { limit = 500, tipoPersona, search } = req.query;
+
+        // Construir filtros base para personas con cuenta
+        let baseFilters = {
+            tieneCuenta: true,
+            estado: { $ne: 'Vetado' },
+            isActive: true
+        };
+
+        // Agregar filtro de tipo de persona
+        if (tipoPersona) {
+            baseFilters.tipoPersona = tipoPersona;
+        }
+
+        // Log incoming query params for debugging
+        console.debug('[personController] getPersonsWithAccount req.query:', JSON.stringify(req.query));
+        
+        // Aplicar búsqueda híbrida usando helper reutilizable
+        const filters = buildPersonSearchQuery(search, baseFilters);
+        console.debug('[personController] getPersonsWithAccount filters:', JSON.stringify(filters));
+
+        const persons = await Person.find(filters)
+            .limit(parseInt(limit))
+            .sort({ 
+                tipoPersona: 1,
+                apellido1: 1, 
+                nombre1: 1 
+            });
+        console.debug('[personController] getPersonsWithAccount raw count:', persons.length);
+
+        // Obtener información detallada
+        const personsWithDetails = await Promise.all(
+            persons.map(async (person) => await person.getDetailedInfo())
+        );
+
+        res.status(200).json({
+            success: true,
+            data: personsWithDetails,
+            count: personsWithDetails.length,
+            message: `${personsWithDetails.length} personas con cuenta encontradas`
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Error al obtener personas con cuenta',
+            error: error.message
+        });
+    }
+};
+
 const getPersonsWithoutAccount = async (req, res) => {
     try {
         const { limit = 500, tipoPersona, search } = req.query;
@@ -682,5 +735,6 @@ module.exports = {
     getPersonsByGrade,
     searchPersons,
     getPersonsStats,
+    getPersonsWithAccount,
     getPersonsWithoutAccount
 };
