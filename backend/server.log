@@ -789,3 +789,20 @@ Agenda started
   '"cultura"'
 ]
 [0mGET /api/books/genres/all?isActive=true [36m304[0m 14.895 ms - -[0m
+✅ Modo desarrollo: Permitiendo cualquier origen
+🎭 Obtener todos los libros para géneros...
+✅ Encontrados 2377 libros para géneros
+🎭 Géneros únicos encontrados: [
+  'CIENCIAS NATURALES',
+  'QUIMICA',
+  'CIENCIA INTEGRADA',
+  'FISICA',
+  'MATEMATICAS',
+  'TRIGONOMETRIA',
+  'CALCULO',
+  'ESPAÑOL',
+  'cuentos',
+  '"cuentos"',
+  '"cultura"'
+]
+[0mGET /api/books/genres/all?isActive=true [36m304[0m 22.947 ms - -[0m
