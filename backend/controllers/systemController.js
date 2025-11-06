@@ -196,6 +196,13 @@ exports.getConfig = async (req, res) => {
             email: {
                 notificaciones: await Config.obtenerOCrear('email.notificaciones', true, 'Enviar notificaciones por email', 'boolean'),
                 recordatorios: await Config.obtenerOCrear('email.recordatorios', true, 'Enviar recordatorios de préstamos', 'boolean')
+            },
+            footer: {
+                logo: await Config.obtenerOCrear('footer.logo', '', 'Logo del footer (URL)', 'string'),
+                desarrolladoPor: await Config.obtenerOCrear('footer.desarrolladoPor', '1102 PROM 2025', 'Texto del desarrollado por', 'string'),
+                anio: await Config.obtenerOCrear('footer.anio', '2025', 'Año del copyright', 'string'),
+                institucion: await Config.obtenerOCrear('footer.institucion', 'I.E. San Pedro Claver', 'Nombre de la institución', 'string'),
+                mostrarLogo: await Config.obtenerOCrear('footer.mostrarLogo', true, 'Mostrar logo en footer', 'boolean')
             }
         };
 
@@ -405,6 +412,37 @@ exports.terminateSession = async (req, res) => {
             success: false,
             message: 'Error al terminar sesión',
             error: error.message
+        });
+    }
+};
+
+// Obtener configuración del footer (pública)
+exports.getFooterConfig = async (req, res) => {
+    try {
+        const footerConfig = {
+            logo: await Config.obtenerOCrear('footer.logo', '', 'Logo del footer (URL)', 'string'),
+            desarrolladoPor: await Config.obtenerOCrear('footer.desarrolladoPor', '1102 PROM 2025', 'Texto del desarrollado por', 'string'),
+            anio: await Config.obtenerOCrear('footer.anio', '2025', 'Año del copyright', 'string'),
+            institucion: await Config.obtenerOCrear('footer.institucion', 'I.E. San Pedro Claver', 'Nombre de la institución', 'string'),
+            mostrarLogo: await Config.obtenerOCrear('footer.mostrarLogo', true, 'Mostrar logo en footer', 'boolean')
+        };
+
+        res.json({
+            success: true,
+            footer: footerConfig
+        });
+    } catch (error) {
+        console.error('Error al obtener configuración del footer:', error);
+        // En caso de error, devolver valores por defecto
+        res.json({
+            success: true,
+            footer: {
+                logo: '',
+                desarrolladoPor: '1102 PROM 2025',
+                anio: '2025',
+                institucion: 'I.E. San Pedro Claver',
+                mostrarLogo: true
+            }
         });
     }
 };

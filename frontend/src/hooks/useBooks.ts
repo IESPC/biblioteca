@@ -14,6 +14,8 @@ interface UseBooksResult {
   } | null;
   refetch: () => Promise<void>;
   searchBooks: (searchTerm: string) => Promise<void>;
+  searchBooksByGenre: (genre: string) => Promise<void>;
+  searchBooksCombined: (searchTerm: string, genre: string) => Promise<void>;
   goToPage: (page: number) => Promise<void>;
   nextPage: () => Promise<void>;
   prevPage: () => Promise<void>;
@@ -32,12 +34,12 @@ export function useBooks(): UseBooksResult {
   
   const [currentPage, setCurrentPage] = useState(1);
 
-  const fetchBooks = async (searchTerm?: string, page: number = 1) => {
+  const fetchBooks = async (searchTerm?: string, page: number = 1, genre?: string) => {
     setLoading(true);
     setError(null);
     
     try {
-      console.log('📚 Obteniendo libros...', searchTerm ? `con búsqueda: ${searchTerm}` : '', `página: ${page}`);
+      console.log('📚 Obteniendo libros...', searchTerm ? `con búsqueda: ${searchTerm}` : '', genre ? `género: ${genre}` : '', `página: ${page}`);
       
       // Agregar timeout de 10 segundos
       const controller = new AbortController();
@@ -48,6 +50,7 @@ export function useBooks(): UseBooksResult {
         limit: 20,
         isActive: true,
         ...(searchTerm && { search: searchTerm }),
+        ...(genre && { genre }),
       });
 
       clearTimeout(timeoutId);
@@ -123,6 +126,14 @@ export function useBooks(): UseBooksResult {
     await fetchBooks(searchTerm, 1); // Resetear a página 1 en búsquedas
   };
 
+  const searchBooksByGenre = async (genre: string) => {
+    await fetchBooks(undefined, 1, genre); // Resetear a página 1 en búsquedas por género
+  };
+
+  const searchBooksCombined = async (searchTerm: string, genre: string) => {
+    await fetchBooks(searchTerm, 1, genre); // Resetear a página 1 en búsquedas combinadas
+  };
+
   const goToPage = async (page: number) => {
     if (pagination && page >= 1 && page <= pagination.pages) {
       await fetchBooks(undefined, page);
@@ -153,6 +164,8 @@ export function useBooks(): UseBooksResult {
     pagination,
     refetch,
     searchBooks,
+    searchBooksByGenre,
+    searchBooksCombined,
     goToPage,
     nextPage,
     prevPage,

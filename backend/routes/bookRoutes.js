@@ -18,6 +18,7 @@ const {
     updateBookCopy,
     deleteBookCopy
 } = require('../controllers/bookController');
+const { debugSearchBooks, getSimpleBooks, getAllBooksForGenres } = require('../controllers/debugController');
 const {
     bulkUploadBooks,
     getBooksStats
@@ -138,6 +139,21 @@ router.get('/:id/availability', getBookAvailability);
 // @query   ?page=1&limit=50&search=titulo&genre=ficcion&isActive=true
 // @access  Public
 router.get('/', getBooks);
+
+// @desc    Obtener todos los libros para géneros (sin agregación)
+// @route   GET /api/books/genres/all
+// @access  Public
+router.get('/genres/all', getAllBooksForGenres);
+
+// @desc    DEBUG: Buscar en todas las colecciones
+// @route   GET /api/books/debug/search
+// @access  Public (temporal para debug)
+router.get('/debug/search', debugSearchBooks);
+
+// @desc    DEBUG: Obtener libros simples sin agregación
+// @route   GET /api/books/simple
+// @access  Public (temporal para debug)
+router.get('/simple', getSimpleBooks);
 
 // @desc    Obtener un libro por ID con detalles de copias
 // @route   GET /api/books/:id

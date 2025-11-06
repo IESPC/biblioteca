@@ -90,6 +90,7 @@ export interface User {
   tieneCuenta: boolean;
   createdAt: string;
   updatedAt: string;
+  profileImage?: string;
   specialPermissions?: {
     canChangeBookImages?: boolean;
   };

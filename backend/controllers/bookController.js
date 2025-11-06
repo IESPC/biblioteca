@@ -7,6 +7,8 @@ const getBooks = async (req, res) => {
     try {
         const { page = 1, limit = 50, search, genre, isActive = true } = req.query;
         
+        console.log('🔍 Búsqueda recibida:', { search, genre, isActive });
+        
         // Construir filtros base
         let matchFilters = { isActive: isActive === 'true' };
         
@@ -19,7 +21,17 @@ const getBooks = async (req, res) => {
         }
         
         if (genre) {
-            matchFilters.genre = { $in: [genre] };
+            // Manejar diferentes formatos del género: "cuentos", cuentos, "cuentos"
+            const genrePatterns = [
+                genre,                    // Exacto
+                genre.toUpperCase(),      // Mayúsculas
+                genre.toLowerCase(),      // Minúsculas  
+                `"${genre}"`,             // Con comillas
+                `'${genre}'`              // Con comillas simples
+            ];
+            
+            matchFilters.genre = { $in: genrePatterns };
+            console.log('🎭 Buscando género con patrones:', genrePatterns);
         }
         
         const options = {

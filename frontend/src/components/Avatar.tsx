@@ -1,5 +1,5 @@
 import React from 'react';
-import { API_BASE_URL } from '../config/api';
+import { buildMediaUrl } from '../config/api';
 
 interface AvatarProps {
   user?: {
@@ -7,6 +7,12 @@ interface AvatarProps {
     person?: {
       nombre1?: string;
       apellido1?: string;
+      nombreCompleto?: string;
+    };
+    personRef?: {
+      nombre1?: string;
+      apellido1?: string;
+      nombreCompleto?: string;
     };
     username?: string;
     role?: string;
@@ -35,8 +41,11 @@ const Avatar: React.FC<AvatarProps> = ({
       return name.charAt(0).toUpperCase();
     }
     
-    if (user?.person?.nombre1) {
-      return user.person.nombre1.charAt(0).toUpperCase();
+    // Soportar ambas estructuras: person y personRef
+    const person = user?.person || user?.personRef;
+    
+    if (person?.nombre1) {
+      return person.nombre1.charAt(0).toUpperCase();
     }
     
     if (user?.username) {
@@ -50,42 +59,28 @@ const Avatar: React.FC<AvatarProps> = ({
   const getFullName = () => {
     if (name) return name;
     
-    if (user?.person?.nombre1 && user?.person?.apellido1) {
-      return `${user.person.nombre1} ${user.person.apellido1}`.trim();
+    // Soportar ambas estructuras: person y personRef
+    const person = user?.person || user?.personRef;
+    
+    if (person?.nombreCompleto) {
+      return person.nombreCompleto;
     }
     
-    return user?.username || 'Usuario';
+    if (person?.nombre1 && person?.apellido1) {
+      return `${person.nombre1} ${person.apellido1}`.trim();
+    }
+    
+    if (user?.username) {
+      return user.username;
+    }
+    
+    return 'Usuario';
   };
 
   // URL de la imagen de perfil
   const profileImageUrl = user?.profileImage 
-    ? `${API_BASE_URL}${user.profileImage}` 
+    ? buildMediaUrl(user.profileImage) 
     : null;
-
-  // Debug para verificar si hay imagen
-  if (process.env.NODE_ENV !== 'production') {
-    console.log('🖼️ [Avatar Debug] User data:', user);
-    console.log('🖼️ [Avatar Debug] Profile image URL:', profileImageUrl);
-  }
-
-  // Si hay imagen de perfil, mostrarla
-  if (profileImageUrl) {
-    return (
-      <img
-        src={profileImageUrl}
-        alt={getFullName()}
-        className={`${sizeClasses[size]} rounded-full object-cover ${className}`}
-        onError={(e) => {
-          // Si la imagen falla, mostrar avatar predefinido
-          e.currentTarget.style.display = 'none';
-          const fallback = e.currentTarget.nextElementSibling as HTMLElement;
-          if (fallback) {
-            fallback.style.display = 'flex';
-          }
-        }}
-      />
-    );
-  }
 
   // Avatar predefinido con gradientes según rol
   const getAvatarGradient = () => {
@@ -102,39 +97,48 @@ const Avatar: React.FC<AvatarProps> = ({
     }
   };
 
-  return (
-    <>
-      {/* Imagen de perfil (se oculta si falla) */}
-      {profileImageUrl && (
+  // Si hay imagen de perfil, mostrarla
+  if (profileImageUrl) {
+    return (
+      <div className="relative">
         <img
           src={profileImageUrl}
           alt={getFullName()}
           className={`${sizeClasses[size]} rounded-full object-cover ${className}`}
           onError={(e) => {
-            e.currentTarget.style.display = 'none';
-            const fallback = e.currentTarget.nextElementSibling as HTMLElement;
-            if (fallback) {
-              fallback.style.display = 'flex';
+            // Mostrar avatar predefinido si falla la carga
+            const target = e.currentTarget;
+            const parent = target.parentElement;
+            if (parent) {
+              parent.innerHTML = `
+                <div class="${sizeClasses[size]} rounded-full ${getAvatarGradient()} flex items-center justify-center text-white font-medium ${className}" title="${getFullName()}">
+                  ${getInitials()}
+                </div>
+              `;
             }
           }}
+          onLoad={() => {
+            // Imagen cargada exitosamente
+          }}
         />
-      )}
-      
-      {/* Avatar predefinido (se muestra si no hay imagen o si falla) */}
-      <div 
-        className={`
-          ${sizeClasses[size]} 
-          rounded-full 
-          ${getAvatarGradient()} 
-          flex items-center justify-center text-white font-medium
-          ${profileImageUrl ? 'hidden' : 'flex'}
-          ${className}
-        `}
-        style={{ display: profileImageUrl ? 'none' : 'flex' }}
-      >
-        {getInitials()}
       </div>
-    </>
+    );
+  }
+
+  // Avatar predefinido (se muestra si no hay imagen)
+  return (
+    <div 
+      className={`
+        ${sizeClasses[size]} 
+        rounded-full 
+        ${getAvatarGradient()} 
+        flex items-center justify-center text-white font-medium
+        ${className}
+      `}
+      title={getFullName()}
+    >
+      {getInitials()}
+    </div>
   );
 };
 

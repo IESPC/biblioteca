@@ -3,7 +3,10 @@ const router = express.Router();
 const systemController = require('../controllers/systemController');
 const { protect, superAdminOnly } = require('../middlewares/authMiddleware');
 
-// Todas las rutas requieren autenticación y ser superadmin
+// Footer (público) - antes de los middlewares de protección
+router.get('/footer', systemController.getFooterConfig);
+
+// Todas las rutas siguientes requieren autenticación y ser superadmin
 router.use(protect);
 router.use(superAdminOnly);
 

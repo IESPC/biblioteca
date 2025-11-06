@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import BookGrid from '../components/BookGrid';
+import BookSearch from '../components/BookSearch';
 import { useBooks } from '../hooks/useBooks';
 import type { User, Person } from '../api/auth';
 
@@ -22,7 +23,7 @@ const HomePage = ({
   setShowLoginModal = () => {}
 }: HomePageProps = {}) => {
   const navigate = useNavigate();
-  const { books, loading, error, refetch, pagination, nextPage, prevPage } = useBooks();
+  const { books, loading, error, refetch, pagination, nextPage, prevPage, searchBooks, searchBooksByGenre, searchBooksCombined } = useBooks();
 
   useEffect(() => {
     const savedUser = localStorage.getItem('user');
@@ -40,6 +41,22 @@ const HomePage = ({
     // Recargar la página para mostrar el botón de iniciar sesión
     window.location.reload();
   };
+
+  // Memorizar funciones de búsqueda para evitar re-renders
+  const handleSearch = useCallback((searchTerm: string) => {
+    searchBooks(searchTerm);
+  }, [searchBooks]);
+
+  const handleGenreFilter = useCallback((genre: string) => {
+    searchBooksByGenre(genre);
+  }, [searchBooksByGenre]);
+
+  const handleCombinedSearch = useCallback((searchTerm: string, genre: string) => {
+    searchBooksCombined(searchTerm, genre);
+  }, [searchBooksCombined]);
+
+  // Memorizar loading para evitar re-renders del BookSearch
+  const memoizedLoading = useMemo(() => loading, [loading]);
 
   if (loading) {
     return (
@@ -72,6 +89,15 @@ const HomePage = ({
       {/* Catálogo de Libros */}
       <div className="mb-12">
         <h2 className="text-3xl font-bold text-gray-900 mb-6 text-center">Catálogo de Libros</h2>
+        
+        {/* Buscador y Filtros */}
+        <BookSearch
+          onSearch={handleSearch}
+          onGenreFilter={handleGenreFilter}
+          onCombinedSearch={handleCombinedSearch}
+          loading={memoizedLoading}
+        />
+        
         <BookGrid books={books} loading={loading} user={user} />
         
         {/* Paginación */}

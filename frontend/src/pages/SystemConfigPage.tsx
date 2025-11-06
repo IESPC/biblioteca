@@ -37,11 +37,29 @@ const SystemConfigPage: React.FC = () => {
   };
 
   const handleChange = (seccion: string, campo: string, valor: any) => {
+    // Convertir valores numéricos correctamente
+    let valorProcesado = valor;
+    if (typeof valor === 'string') {
+      // Si es un input numérico y está vacío, usar 0 o el valor por defecto
+      if (valor === '') {
+        // Para campos numéricos específicos, usar valores por defecto
+        if (campo === 'diasMaximo') valorProcesado = 15;
+        else if (campo === 'multaDiaria') valorProcesado = 1000;
+        else if (campo === 'maximoPorUsuario') valorProcesado = 3;
+        else if (campo === 'intentosMaximos') valorProcesado = 5;
+        else if (campo === 'duracionSesion') valorProcesado = 24;
+        else if (campo === 'itemsPorPagina') valorProcesado = 30;
+        else valorProcesado = 0;
+      } else if (!isNaN(Number(valor))) {
+        valorProcesado = Number(valor);
+      }
+    }
+    
     setEditedConfig({
       ...editedConfig,
       [seccion]: {
         ...editedConfig[seccion],
-        [campo]: valor
+        [campo]: valorProcesado
       }
     });
   };
@@ -154,7 +172,7 @@ const SystemConfigPage: React.FC = () => {
                 <input
                   type="number"
                   value={editedConfig?.prestamos?.diasMaximo || 15}
-                  onChange={(e) => handleChange('prestamos', 'diasMaximo', parseInt(e.target.value))}
+                  onChange={(e) => handleChange('prestamos', 'diasMaximo', e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
                 />
               </div>
@@ -164,7 +182,7 @@ const SystemConfigPage: React.FC = () => {
                 <input
                   type="number"
                   value={editedConfig?.prestamos?.multaDiaria || 1000}
-                  onChange={(e) => handleChange('prestamos', 'multaDiaria', parseInt(e.target.value))}
+                  onChange={(e) => handleChange('prestamos', 'multaDiaria', e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
                 />
               </div>
@@ -174,7 +192,7 @@ const SystemConfigPage: React.FC = () => {
                 <input
                   type="number"
                   value={editedConfig?.prestamos?.maximoPorUsuario || 3}
-                  onChange={(e) => handleChange('prestamos', 'maximoPorUsuario', parseInt(e.target.value))}
+                  onChange={(e) => handleChange('prestamos', 'maximoPorUsuario', e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
                 />
               </div>
@@ -215,7 +233,7 @@ const SystemConfigPage: React.FC = () => {
                 <input
                   type="number"
                   value={editedConfig?.usuarios?.intentosMaximos || 5}
-                  onChange={(e) => handleChange('usuarios', 'intentosMaximos', parseInt(e.target.value))}
+                  onChange={(e) => handleChange('usuarios', 'intentosMaximos', e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-purple-500"
                 />
               </div>
@@ -225,7 +243,7 @@ const SystemConfigPage: React.FC = () => {
                 <input
                   type="number"
                   value={editedConfig?.usuarios?.duracionSesion || 24}
-                  onChange={(e) => handleChange('usuarios', 'duracionSesion', parseInt(e.target.value))}
+                  onChange={(e) => handleChange('usuarios', 'duracionSesion', e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-purple-500"
                 />
               </div>
@@ -256,7 +274,7 @@ const SystemConfigPage: React.FC = () => {
                 <input
                   type="number"
                   value={editedConfig?.personas?.itemsPorPagina || 30}
-                  onChange={(e) => handleChange('personas', 'itemsPorPagina', parseInt(e.target.value))}
+                  onChange={(e) => handleChange('personas', 'itemsPorPagina', e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-500"
                 />
               </div>
